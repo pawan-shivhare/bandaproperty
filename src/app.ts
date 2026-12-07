@@ -18,6 +18,8 @@ import { ListingsService } from './services/listings';
 import { buildProviders, LlmGateway, type LlmConfig, type Provider } from './services/llm-gateway';
 import { MediaService } from './services/media';
 import { mediaRoutes } from './services/media/routes';
+import { OutreachService } from './services/outreach';
+import { ReportsService } from './services/reports';
 import { DurableConversations, MessagingService, unconfiguredWhatsApp, type ConversationsPort, type WhatsAppPort } from './services/messaging';
 import { messagingRoutes } from './services/messaging/routes';
 import { SiteService } from './services/site';
@@ -63,6 +65,8 @@ export interface App {
   social: SocialService;
   ads: AdsService;
   shorts: ShortsService;
+  outreach: OutreachService;
+  reports: ReportsService;
   /** Bytes of a media URL: R2 (/media/…) or a static asset (seed photos and videos). */
   loadMedia: (url: string) => Promise<{ body: ArrayBuffer; mime: string } | null>;
 }
@@ -138,7 +142,10 @@ export function createApp(env: Env, opts: AppOptions = {}): App {
     now,
   });
 
-  const app: App = { env, now, defer, bus, listings, media, site, llm, leads, knowledge, wa, messaging, conversations, approvals, social, ads, shorts, loadMedia };
+  const outreach = new OutreachService({ leads, listings, messaging, media, now });
+  const reports = new ReportsService({ leads, listings, social, ads, shorts, approvals, llm, messaging, knowledge, now });
+
+  const app: App = { env, now, defer, bus, listings, media, site, llm, leads, knowledge, wa, messaging, conversations, approvals, social, ads, shorts, outreach, reports, loadMedia };
   bus.attach(app);
   wireEvents(bus);
   return app;
@@ -181,6 +188,9 @@ function wireEvents(bus: EventBus): void {
   bus.on('short.rendered', 'shorts.ask-approval', async ({ shortId }, app) => app.shorts.askApproval(shortId));
   bus.on('approval.granted', 'shorts.approved', async (p, app) => (p.kind === 'short' ? app.shorts.onApproval(p.subjectId, true) : undefined));
   bus.on('approval.rejected', 'shorts.rejected', async (p, app) => (p.kind === 'short' ? app.shorts.onApproval(p.subjectId, false) : undefined));
+
+  // Outreach: tell waiting (opted-in) buyers about a new property that fits them
+  bus.on('listing.published', 'outreach.match-new', async ({ ref }, app) => void (await app.outreach.matchNewListing(ref)));
 }
 
 function mediaLoader(env: Env, media: MediaService): App['loadMedia'] {

@@ -43,7 +43,8 @@
     "followupTemplate": "lead_followup",
     "matchTemplate": "new_listing_match",
     "templateLanguage": "en",
-    "approvalTemplate": "approval_request"
+    "approvalTemplate": "approval_request",
+    "reviewTemplate": "review_request"
   },
   "shorts": {
     "autoOnNewListing": true,
@@ -53,5 +54,17 @@
     "renderTimeoutMinutes": 45,
     "maxRenderAttempts": 2,
     "youtubePrivacy": "public"
+  },
+  "outreach": {
+    "followupAfterDays": 2,
+    "followupWithinDays": 4,
+    "matchLeadsWithinDays": 90,
+    "matchBudgetStretch": 1.15,
+    "matchBudgetFloor": 0.5,
+    "maxMatchesPerListing": 25,
+    "minDaysBetweenMatches": 3,
+    "reviewAfterDays": 1,
+    "reviewWithinDays": 14,
+    "googleReviewUrl": ""
   }
 }

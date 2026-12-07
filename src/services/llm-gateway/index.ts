@@ -167,6 +167,21 @@ export class LlmGateway {
     throw this.unavailable(task, errors, soonest);
   }
 
+  /** Usage since a time, for reports: attempts, failed attempts, and answers that needed a fallback model. */
+  async usage(since: Date): Promise<{ calls: number; failed: number; fallbacks: number; rateLimited: number }> {
+    const row = await this.deps.db
+      .prepare(
+        `SELECT COUNT(*) AS calls,
+                COALESCE(SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END), 0) AS failed,
+                COALESCE(SUM(CASE WHEN ok = 1 AND position > 0 THEN 1 ELSE 0 END), 0) AS fallbacks,
+                COALESCE(SUM(CASE WHEN status = 429 THEN 1 ELSE 0 END), 0) AS rate_limited
+         FROM llm_calls WHERE created_at >= ?`,
+      )
+      .bind(since.toISOString())
+      .first<{ calls: number; failed: number; fallbacks: number; rate_limited: number }>();
+    return { calls: row?.calls ?? 0, failed: row?.failed ?? 0, fallbacks: row?.fallbacks ?? 0, rateLimited: row?.rate_limited ?? 0 };
+  }
+
   /** The configured models for a task, in order. */
   route(task: string): RouteEntry[] {
     const list = this.config.tasks[task];

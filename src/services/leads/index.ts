@@ -104,6 +104,56 @@ export class LeadsService {
     return this.store.list({ since, statuses: filter.statuses, limit: filter.limit });
   }
 
+  /** The buyer agreed (or declined) to get new matching properties and follow-ups on WhatsApp. */
+  setOptIn(phone: string, on: boolean): Promise<void> {
+    return this.store.setContactFlags(phone, { marketingOptIn: on }, this.iso());
+  }
+
+  /** Opted-in buyers with a recent enquiry: the audience for new-listing matches. */
+  optedInBuyers(withinDays = 90): Promise<Lead[]> {
+    return this.store.optedInBuyers(new Date(this.now().getTime() - withinDays * DAY).toISOString());
+  }
+
+  recordMatch(lead: Lead, listingRef: string): Promise<boolean> {
+    return this.store.recordMatch(lead.id, listingRef, lead.phone, this.iso());
+  }
+
+  lastMatchAt(phone: string): Promise<string | null> {
+    return this.store.lastMatchAt(phone);
+  }
+
+  /** Buyers whose last message was between `minDays` and `maxDays` ago and who were never followed up. */
+  quietLeads(minDays: number, maxDays: number): Promise<Lead[]> {
+    const t = this.now().getTime();
+    return this.store.quietLeads(new Date(t - maxDays * DAY).toISOString(), new Date(t - minDays * DAY).toISOString());
+  }
+
+  markFollowedUp(id: string): Promise<void> {
+    return this.store.markFollowedUp(id, this.iso());
+  }
+
+  /** The deal is done: closes the buyer's latest enquiry. Returns it, or null if the number has none. */
+  async closeDeal(phone: string): Promise<Lead | null> {
+    const lead = await this.store.latestForPhone(phone);
+    if (!lead) return null;
+    await this.store.close(lead.id, this.iso());
+    return this.store.byId(lead.id);
+  }
+
+  /** Deals closed between `minDays` and `maxDays` ago whose buyer was not yet asked for a review. */
+  reviewDue(minDays: number, maxDays: number): Promise<Lead[]> {
+    const t = this.now().getTime();
+    return this.store.reviewDue(new Date(t - maxDays * DAY).toISOString(), new Date(t - minDays * DAY).toISOString());
+  }
+
+  markReviewAsked(phone: string): Promise<void> {
+    return this.store.markReviewAsked(phone, this.iso());
+  }
+
+  stats(sinceDays: number) {
+    return this.store.stats(new Date(this.now().getTime() - sinceDays * DAY).toISOString());
+  }
+
   /** Leads that came from one Click-to-WhatsApp ad, and how many were handed off. */
   countByAd(adId: string): Promise<{ total: number; hot: number }> {
     return this.store.countByAd(adId);

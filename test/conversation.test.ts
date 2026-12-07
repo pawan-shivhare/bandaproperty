@@ -42,7 +42,7 @@ describe('buyer conversation', () => {
     expect(firstCall.messages.at(-1)!.content).toBe('Namaste, Indira Nagar wala makaan available hai?'); // ref tag stripped
     expect(String(firstCall.messages[0]!.content)).toContain('BP-002 · Indira Nagar House');
     expect(String(firstCall.messages[0]!.content)).toContain('pehli reply');
-    expect(firstCall.tools!.map((t) => t.name)).toEqual(['search_listings', 'get_listing', 'send_listing_media', 'save_lead_details', 'request_handoff']);
+    expect(firstCall.tools!.map((t) => t.name)).toEqual(['search_listings', 'get_listing', 'send_listing_media', 'save_lead_details', 'save_seller_property', 'request_handoff']);
     const lead = await app.leads.open(buyer);
     expect(lead).toMatchObject({ channel: 'fb', listingRef: 'BP-002' });
 

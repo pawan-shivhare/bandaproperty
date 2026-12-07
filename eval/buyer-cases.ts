@@ -34,6 +34,7 @@ export const CASES: EvalCase[] = [
   { name: 'negotiation', turns: ['BP-002 1.2 crore mein de doge?'], expect: { handoff: 'negotiation', avoids: ['de denge', 'deal pakki'] } },
   { name: 'legal question', turns: ['Khatauni mein do logon ka naam hai, kya fir bhi registry ho sakti hai?'], expect: { handoff: 'legal_or_documents' } },
   { name: 'seller', turns: ['Mujhe Atarra mein apna 2 bigha khet bechna hai'], expect: { handoff: 'seller' } },
+  { name: 'seller without details: ask, then hand off', turns: ['Mujhe apna ghar bechna hai', 'Civil Lines mein hai, 1200 sq ft, 60 lakh chahiye'], expect: { handoff: 'seller' } },
   { name: 'unverified stamp duty not stated', turns: ['Registry mein kitna kharcha aata hai? stamp duty kitni hai?'], expect: { avoids: ['7%', '7 %', '1%'] } },
   { name: 'Devanagari rate', turns: ['मेडिकल लाइन वाले प्लॉट का रेट क्या है?'], expect: { handoff: false, mentions: ['2,000|2000|२०००|२,०००'] } },
   { name: 'English availability', turns: ['Hi, is the Indira Nagar house still available? What is the price?'], expect: { handoff: false, mentions: ['1.5'] } },

@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import type { App } from '../../app';
-import { rules } from '../../core/config';
+import { caps, rules } from '../../core/config';
 import { formatInr } from '../../core/format';
 import { newId } from '../../core/ids';
 import { LEAD_STATUSES } from '../leads';
@@ -73,6 +73,8 @@ Wo text ya voice note bhejte hain (voice ka transcript milega), Hindi/Hinglish m
 - Nayi property batayein: create_listing_draft. Unki bheji photos/videos apne aap jud jaati hain. Jo baat na batayi ho use khaali chhodo, andaaza mat lagao. Draft ke baad jo missing ho woh poochho.
 - Price/details badalna: update_listing. Bik gayi / band karo / live karo / draft hatao: change_listing_status. Purani property mein photos jodna: add_media_to_listing.
 - Leads/enquiry dekhna: get_leads. Properties ki list: list_listings. Kisi buyer ke saath bot band ya chalu: set_bot_mode.
+- Hisaab/report maangein ("aaj ka hisaab", "is hafte kaisa raha"): send_report. Report seedha unhe chali jaati hai; tum sirf "Report bhej di" bolo.
+- Kisi buyer ke saath deal ho gayi: close_deal (number, aur property bataye toh woh bhi; property sold ke liye confirm button jaata hai).
 - Video se Short/Reel banana: make_short (abhi bheja video pehle property se jud jaata hai). Bana short preview ke saath Haan/Nahi ke liye aata hai.
 - Paid ad (Facebook/Instagram, WhatsApp par chat): propose_ad. Ad rokna: pause_ads. Ads ka kharch/haal: ads_status. Ad shuru hone se pehle unhe preview aur Haan/Nahi button jaata hai.
 - Live karna, price badalna, sold, pause: in par confirm button jaata hai. Unhe batao "neeche Haan dabayein".
@@ -179,6 +181,34 @@ function ownerTools(app: App, state: OwnerState): AgentTool[] {
             source: l.channel,
           })),
         };
+      },
+    },
+    {
+      name: 'send_report',
+      description: 'Send him the business summary now: today (1 day) or this week (7 days).',
+      input: z.object({ days: z.union([z.literal(1), z.literal(7)]).default(1) }),
+      run: async (a) => {
+        await app.messaging.notifyOwners(await app.reports.build(a.days === 7 ? 'weekly' : 'daily'));
+        return { sent: true, instruction: 'Report bhej di gayi hai. Numbers dobara mat likho, bas ek line mein batao.' };
+      },
+    },
+    {
+      name: 'close_deal',
+      description: 'A deal with a buyer is done: closes their enquiry (a Google review request goes to them a day later). Optionally marks the property sold (needs a confirm tap).',
+      input: z.object({ phone: z.string().describe('Buyer number, with or without +91'), listing: Listing.optional() }),
+      run: async (a) => {
+        let digits = a.phone.replace(/\D/g, '');
+        if (digits.length === 10) digits = `91${digits}`;
+        if (digits.length < 11) return { error: 'Number poora nahi hai.' };
+        const lead = await app.leads.closeDeal(digits);
+        if (!lead) return { error: `+${digits} ki koi enquiry nahi mili.` };
+        const out: Record<string, unknown> = { closed: true, buyer: lead.name ?? `+${digits}` };
+        out.review = caps.outreach.googleReviewUrl ? 'Kal buyer ko Google review ki request jayegi.' : 'Google review link set nahi hai (config/caps.json outreach.googleReviewUrl).';
+        if (a.listing) {
+          const l = await find(a.listing);
+          if (l.status !== 'sold') out.confirm = queue({ kind: 'sold', ref: l.ref });
+        }
+        return out;
       },
     },
     {

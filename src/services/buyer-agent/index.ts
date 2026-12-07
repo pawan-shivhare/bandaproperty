@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { App } from '../../app';
 import { areaForText, rules } from '../../core/config';
-import { parseInr } from '../../core/format';
+import { formatInr, parseInr } from '../../core/format';
 import type { Lead } from '../leads';
 import { HANDOFF_REASONS } from '../leads';
 import { chips, LISTING_TYPES, priceText, summary, type Listing } from '../listings';
@@ -70,7 +70,9 @@ Zaroori niyam:
 - Price, size, location, availability sirf search_listings / get_listing se batao. Kabhi andaaza mat lagao, kabhi property mat banao.
 - Papers, legal, registry kharcha: sirf "Jaankari" section mein jo likha hai wahi batao. Usse aage ka sawaal ho toh request_handoff (legal_or_documents).
 - Discount/rate kam karne ki baat khud mat karo: request_handoff (negotiation).
-- Buyer call karna chahe ya Rajaram ji se baat karna chahe: request_handoff (wants_call). Apni property bechni ho: request_handoff (seller).
+- Buyer call karna chahe ya Rajaram ji se baat karna chahe: request_handoff (wants_call).
+- Apni property bechni ho: agar unhone property ya jagah bata di hai toh turant save_seller_property chalao (jo bataya wahi bharo, baaki Rajaram ji khud poochh lenge). Kuch bhi na bataya ho toh ek message mein poochho kaunsi property, kahan, size aur kitne mein; agle jawab par save_seller_property chalao.
+- Matching property na mile, ya baat poori ho jaye, toh ek baar poochho: "Aisi property aate hi aapko WhatsApp par bata dein?" Jawab ke hisaab se save_lead_details (wantsUpdates: true/false). Dobara mat poochho.
 - Handoff ke baad batao ki Rajaram ji jald hi isi number par call/message karenge.
 - Reply chhota rakho (2-4 line), WhatsApp jaisa, emoji kam. Buyer jis bhasha/script mein likhe usi mein jawab do (default Hinglish).
 - Photos/video maange toh send_listing_media chalao.`;
@@ -168,8 +170,10 @@ function buyerTools(app: App, state: BuyerState): AgentTool[] {
         preferredArea: z.string().optional(),
         listingRef: z.string().optional().describe('Property they are interested in, e.g. BP-002'),
         notes: z.string().optional(),
+        wantsUpdates: z.boolean().optional().describe('They said yes (true) or no (false) to getting new matching properties on WhatsApp'),
       }),
       run: async (a) => {
+        if (a.wantsUpdates !== undefined) await app.leads.setOptIn(state.lead.phone, a.wantsUpdates);
         const budgetInr = typeof a.budget === 'number' ? Math.round(a.budget) : a.budget ? parseInr(a.budget) : undefined;
         const ref = a.listingRef ? (await app.listings.resolve(a.listingRef))?.ref : undefined;
         state.lead = await app.leads.update(state.lead.id, {
@@ -191,6 +195,32 @@ function buyerTools(app: App, state: BuyerState): AgentTool[] {
           stillNeeded: d.missing,
           ...(d.budgetTooLow ? { budgetTooLow: true, hint: 'Budget is property se kam hai: search_listings se budget ke andar options dikhao.' } : {}),
         };
+      },
+    },
+    {
+      name: 'save_seller_property',
+      description: 'The person wants to SELL a property: save what they said about it and hand them to Rajaram ji.',
+      input: z.object({
+        type: z.enum(LISTING_TYPES).optional(),
+        locality: z.string().optional(),
+        size: z.string().optional().describe('As said, e.g. "1000 sq ft", "2 bigha"'),
+        expectedPrice: Budget.optional(),
+        notes: z.string().optional(),
+      }),
+      run: async (a) => {
+        if (state.handedOff) return { handedOff: true, alreadyHandedOff: true };
+        const price = typeof a.expectedPrice === 'number' ? Math.round(a.expectedPrice) : a.expectedPrice ? parseInr(a.expectedPrice) : undefined;
+        const details = [
+          a.type && `type: ${a.type}`,
+          a.locality && `jagah: ${a.locality}`,
+          a.size && `size: ${a.size}`,
+          price ? `maang: ${formatInr(price)}` : typeof a.expectedPrice === 'string' ? `maang: ${a.expectedPrice}` : undefined,
+          a.notes,
+        ]
+          .filter(Boolean)
+          .join(', ');
+        if (details) state.lead = await app.leads.update(state.lead.id, { notes: [state.lead.notes, `Bechna: ${details}`].filter(Boolean).join('; ').slice(-400) });
+        return handoff('seller', details ? `Bechna: ${details}` : undefined);
       },
     },
     {

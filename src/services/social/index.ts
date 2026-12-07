@@ -209,6 +209,23 @@ export class SocialService {
     return (await this.d.db.prepare(`SELECT * FROM social_posts WHERE batch_id = ? ORDER BY platform`).bind(batchId).all<Row>()).results.map(toPost);
   }
 
+  /** Posts published (or logged in DRY_RUN) per platform since a time, and how many failed for good. */
+  async stats(since: Date): Promise<{ published: Partial<Record<Platform, number>>; failed: number }> {
+    const rows = (
+      await this.d.db
+        .prepare(`SELECT platform, status, COUNT(*) AS n FROM social_posts WHERE updated_at >= ? AND status IN ('published','dry_run','failed') GROUP BY platform, status`)
+        .bind(since.toISOString())
+        .all<{ platform: Platform; status: string; n: number }>()
+    ).results;
+    const published: Partial<Record<Platform, number>> = {};
+    let failed = 0;
+    for (const r of rows) {
+      if (r.status === 'failed') failed += r.n;
+      else published[r.platform] = (published[r.platform] ?? 0) + r.n;
+    }
+    return { published, failed };
+  }
+
   /** The next moment inside posting hours (IST). */
   nextSlot(from: Date): Date {
     const [startHour, endHour] = caps.social.postingHoursIst as [number, number];

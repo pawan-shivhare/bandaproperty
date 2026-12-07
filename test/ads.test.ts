@@ -188,7 +188,9 @@ describe('ads pipeline', () => {
     await runCron(app, DAILY_CRON);
     expect(await app.ads.get(c!.id)).toMatchObject({ status: 'paused' });
     expect(ads.statuses.at(-1)).toEqual(['c1', 'PAUSED']);
-    expect(wa.textsTo(OWNER).at(-1)).toContain(`⏸️ ${ref} ka ad roka gaya`);
+    // The pause alert, then the daily report the same cron run sends
+    expect(wa.textsTo(OWNER).at(-2)).toContain(`⏸️ ${ref} ka ad roka gaya`);
+    expect(wa.textsTo(OWNER).at(-1)).toContain('📊 Roz ka hisaab');
 
     // A second campaign that runs to its end date is completed with a summary
     await app.ads.pauseForListing(ref, 'test'); // nothing active left for this listing

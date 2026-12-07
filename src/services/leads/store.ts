@@ -93,6 +93,15 @@ export class LeadsStore {
     return row ? toLead(row) : null;
   }
 
+  /** The phone's newest enquiry, preferring one that is still open. */
+  async latestForPhone(phone: string): Promise<Lead | null> {
+    const row = await this.db
+      .prepare(`SELECT * FROM leads WHERE phone = ? ORDER BY (status IN ('new','qualifying','handed_off')) DESC, created_at DESC LIMIT 1`)
+      .bind(phone)
+      .first<LeadRow>();
+    return row ? toLead(row) : null;
+  }
+
   async latestOpen(phone: string, since: string): Promise<Lead | null> {
     const row = await this.db
       .prepare(
@@ -131,6 +140,98 @@ export class LeadsStore {
     sets.push('updated_at = ?');
     values.push(at, id);
     await this.db.prepare(`UPDATE leads SET ${sets.join(', ')} WHERE id = ?`).bind(...values).run();
+  }
+
+  /** Latest open buyer lead per opted-in, not-stopped contact, updated since the given time. */
+  async optedInBuyers(since: string): Promise<Lead[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT l.* FROM leads l JOIN contacts c ON c.phone = l.phone
+         WHERE l.kind = 'buyer' AND l.status IN ('new','qualifying','handed_off') AND l.updated_at >= ?
+           AND c.marketing_opt_in = 1 AND c.stopped = 0
+         ORDER BY l.updated_at DESC LIMIT 500`,
+      )
+      .bind(since)
+      .all<LeadRow>();
+    const seen = new Set<string>();
+    return rows.results.filter((r) => !seen.has(r.phone) && seen.add(r.phone)).map(toLead);
+  }
+
+  /** Records a match message; false if this lead already got this listing. */
+  async recordMatch(leadId: string, listingRef: string, phone: string, at: string): Promise<boolean> {
+    const r = await this.db.prepare(`INSERT OR IGNORE INTO lead_matches (lead_id, listing_ref, phone, sent_at) VALUES (?, ?, ?, ?)`).bind(leadId, listingRef, phone, at).run();
+    return r.meta.changes > 0;
+  }
+
+  async lastMatchAt(phone: string): Promise<string | null> {
+    const row = await this.db.prepare(`SELECT MAX(sent_at) AS at FROM lead_matches WHERE phone = ?`).bind(phone).first<{ at: string | null }>();
+    return row?.at ?? null;
+  }
+
+  /** Engaged buyer leads that went quiet in the window, never followed up, contact opted in. */
+  async quietLeads(from: string, to: string): Promise<Lead[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT l.* FROM leads l JOIN contacts c ON c.phone = l.phone
+         WHERE l.kind = 'buyer' AND l.status IN ('new','qualifying') AND l.followed_up_at IS NULL
+           AND c.marketing_opt_in = 1 AND c.stopped = 0
+           AND c.last_inbound_at >= ? AND c.last_inbound_at < ?
+           AND (l.listing_ref IS NOT NULL OR l.budget_inr IS NOT NULL OR l.preferred_type IS NOT NULL OR l.preferred_area IS NOT NULL)
+         ORDER BY c.last_inbound_at LIMIT 50`,
+      )
+      .bind(from, to)
+      .all<LeadRow>();
+    return rows.results.map(toLead);
+  }
+
+  async markFollowedUp(id: string, at: string): Promise<void> {
+    await this.db.prepare(`UPDATE leads SET followed_up_at = ?, updated_at = ? WHERE id = ?`).bind(at, at, id).run();
+  }
+
+  async close(id: string, at: string): Promise<void> {
+    await this.db.prepare(`UPDATE leads SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ?`).bind(at, at, id).run();
+  }
+
+  /** Leads closed in the window whose contact was never asked for a review (and did not send STOP). */
+  async reviewDue(from: string, to: string): Promise<Lead[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT l.* FROM leads l JOIN contacts c ON c.phone = l.phone
+         WHERE l.status = 'closed' AND l.closed_at >= ? AND l.closed_at < ? AND c.review_asked_at IS NULL AND c.stopped = 0
+         ORDER BY l.closed_at LIMIT 50`,
+      )
+      .bind(from, to)
+      .all<LeadRow>();
+    return rows.results.map(toLead);
+  }
+
+  async markReviewAsked(phone: string, at: string): Promise<void> {
+    await this.db.prepare(`UPDATE contacts SET review_asked_at = ?, updated_at = ? WHERE phone = ?`).bind(at, at, phone).run();
+  }
+
+  async stats(since: string): Promise<{ newLeads: number; sellers: number; handedOff: number; closed: number; byChannel: Record<string, number>; topListings: { ref: string; n: number }[] }> {
+    const [totals, channels, top] = await this.db.batch([
+      this.db
+        .prepare(
+          `SELECT
+             (SELECT COUNT(*) FROM leads WHERE created_at >= ?1) AS new_leads,
+             (SELECT COUNT(*) FROM leads WHERE created_at >= ?1 AND kind = 'seller') AS sellers,
+             (SELECT COUNT(*) FROM leads WHERE handed_off_at >= ?1) AS handed_off,
+             (SELECT COUNT(*) FROM leads WHERE closed_at >= ?1) AS closed`,
+        )
+        .bind(since),
+      this.db.prepare(`SELECT COALESCE(channel, 'wa') AS channel, COUNT(*) AS n FROM leads WHERE created_at >= ? GROUP BY 1 ORDER BY n DESC`).bind(since),
+      this.db.prepare(`SELECT listing_ref AS ref, COUNT(*) AS n FROM leads WHERE created_at >= ? AND listing_ref IS NOT NULL GROUP BY 1 ORDER BY n DESC LIMIT 3`).bind(since),
+    ]);
+    const t = (totals!.results[0] ?? {}) as { new_leads?: number; sellers?: number; handed_off?: number; closed?: number };
+    return {
+      newLeads: t.new_leads ?? 0,
+      sellers: t.sellers ?? 0,
+      handedOff: t.handed_off ?? 0,
+      closed: t.closed ?? 0,
+      byChannel: Object.fromEntries((channels!.results as { channel: string; n: number }[]).map((r) => [r.channel, r.n])),
+      topListings: top!.results as { ref: string; n: number }[],
+    };
   }
 
   async countByAd(adId: string): Promise<{ total: number; hot: number }> {

@@ -212,6 +212,20 @@ export class ShortsService {
     return rows.length;
   }
 
+  /** For reports: shorts finished since a time, waiting for a Haan, and failed. */
+  async stats(since: Date): Promise<{ made: number; awaiting: number; failed: number }> {
+    const row = await this.d.db
+      .prepare(
+        `SELECT COALESCE(SUM(CASE WHEN output_url IS NOT NULL AND updated_at >= ?1 THEN 1 ELSE 0 END), 0) AS made,
+                COALESCE(SUM(CASE WHEN status = 'awaiting_approval' THEN 1 ELSE 0 END), 0) AS awaiting,
+                COALESCE(SUM(CASE WHEN status = 'failed' AND updated_at >= ?1 THEN 1 ELSE 0 END), 0) AS failed
+         FROM shorts`,
+      )
+      .bind(since.toISOString())
+      .first<{ made: number; awaiting: number; failed: number }>();
+    return { made: row?.made ?? 0, awaiting: row?.awaiting ?? 0, failed: row?.failed ?? 0 };
+  }
+
   async get(id: string): Promise<Short | null> {
     const row = await this.d.db.prepare(`SELECT * FROM shorts WHERE id = ?`).bind(id).first<Row>();
     return row ? toShort(row) : null;

@@ -185,6 +185,17 @@ export class AdsService {
     return notes;
   }
 
+  /** For reports: running ads and what they have spent and brought in so far. */
+  async summary(): Promise<{ active: number; awaiting: number; spendInr: number; conversations: number }> {
+    const active = await this.byStatus('active');
+    return {
+      active: active.length,
+      awaiting: (await this.byStatus('awaiting_approval')).length,
+      spendInr: Math.round(active.reduce((n, c) => n + c.spendInr, 0)),
+      conversations: active.reduce((n, c) => n + c.conversations, 0),
+    };
+  }
+
   /** Sum of daily budgets that are active or waiting for approval. */
   async committedDailyBudget(...statuses: AdStatus[]): Promise<number> {
     const list = statuses.length ? statuses : (['active', 'awaiting_approval'] as AdStatus[]);
