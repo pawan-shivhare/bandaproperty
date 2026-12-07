@@ -1,0 +1,31 @@
+# Copy to .dev.vars for `npm run dev`, `npm run llm:check` and `npm run eval`. Never commit .dev.vars.
+# For the deployed dev Worker set each one with:  npx wrangler secret put NAME --env dev
+
+# LLM gateway (free tiers)
+GROQ_API_KEY=
+NVIDIA_API_KEY=
+
+# WhatsApp Cloud API (dev: Meta's test number)
+WA_ACCESS_TOKEN=
+WA_PHONE_NUMBER_ID=
+WA_APP_SECRET=
+WA_VERIFY_TOKEN=
+
+# Facebook Page + Instagram (organic posts)
+META_PAGE_ID=
+META_PAGE_TOKEN=
+IG_USER_ID=
+
+# Paid ads (Click-to-WhatsApp)
+META_AD_ACCOUNT_ID=
+META_ADS_TOKEN=
+
+# YouTube Shorts
+YT_CLIENT_ID=
+YT_CLIENT_SECRET=
+YT_REFRESH_TOKEN=
+
+# Shorts renderer (GitHub Actions) and signed render jobs
+GITHUB_DISPATCH_TOKEN=
+GITHUB_REPO=
+INTERNAL_TOKEN_SECRET=
