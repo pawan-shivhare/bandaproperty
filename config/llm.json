@@ -1,5 +1,5 @@
 {
-  "_readme": "Which models serve each task, tried in order. Free tiers only for now (Groq + NVIDIA). Run `npm run llm:check` to see which of these your keys can reach. To add a paid model later, add a provider and put it in a task's list; no code change.",
+  "_readme": "All AI goes through the LLM gateway (src/services/llm-gateway), which reads this file. providers: how to reach each API (keyEnv names the secret, never the key). tasks: the default models per task, tried in order as provider:model. profiles: named switches that list only the tasks they change; set LLM_PROFILE (wrangler var) to one, or leave it 'default'. To switch LLMs: add a provider (any OpenAI-compatible API is config only), put its models in a task list or a profile, then run npm run llm:check and npm run eval. See docs/SETUP.md 'Switching LLMs'.",
   "providers": {
     "groq": {
       "type": "openai-compatible",
@@ -61,6 +61,36 @@
       "nvidia:openai/gpt-oss-120b",
       "groq:openai/gpt-oss-120b"
     ]
+  },
+  "profiles": {
+    "nvidia-first": {
+      "buyer-chat": [
+        "nvidia:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-20b"
+      ],
+      "owner-intent": [
+        "nvidia:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-20b"
+      ],
+      "listing-extract": [
+        "nvidia:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-120b"
+      ],
+      "captions": [
+        "nvidia:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-20b"
+      ],
+      "shorts-edit": [
+        "nvidia:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-120b"
+      ],
+      "ad-copy": [
+        "nvidia:openai/gpt-oss-120b",
+        "groq:openai/gpt-oss-20b"
+      ]
+    }
   },
   "modelParams": {
     "groq:openai/gpt-oss-120b": {

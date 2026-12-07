@@ -6,14 +6,15 @@ import { env } from 'cloudflare:test';
 import { describe, it } from 'vitest';
 import { createApp } from '../src/app';
 import { parseInr } from '../src/core/format';
-import { llmConfig } from '../src/services/llm-gateway';
+import { llmConfig, withProfile } from '../src/services/llm-gateway';
 import { ConversationEngine } from '../src/services/messaging/engine';
 import { MemoryState } from '../src/services/messaging/state';
 import { FakeWhatsApp } from '../test/helpers';
 import { CASES, type EvalCase } from './buyer-cases';
 
 const e = env as unknown as Record<string, string>;
-const models = (e.EVAL_MODELS || llmConfig.tasks['buyer-chat']!.join(',')).split(',').map((m) => m.trim()).filter(Boolean);
+const active = withProfile(llmConfig, e.LLM_PROFILE);
+const models = (e.EVAL_MODELS || active.tasks['buyer-chat']!.join(',')).split(',').map((m) => m.trim()).filter(Boolean);
 const cases = e.EVAL_LIMIT ? CASES.slice(0, Number(e.EVAL_LIMIT)) : CASES;
 const results: { model: string; case: string; pass: boolean; problems: string[] }[] = [];
 const ALLOWED_AMOUNTS = new Set([2000, 15_000_000, 30_000]); // seeded listing prices and rent
@@ -24,7 +25,7 @@ async function runCase(model: string, c: EvalCase): Promise<string[]> {
   const wa = new FakeWhatsApp();
   const app = createApp(env, {
     wa,
-    llmConfig: { ...llmConfig, tasks: { ...llmConfig.tasks, 'buyer-chat': [model] } },
+    llmConfig: { ...active, profiles: {}, tasks: { ...active.tasks, 'buyer-chat': [model] } },
     conversations: { setMode: async () => {} },
   });
   const phone = `9170000${String(++phoneSeq).padStart(5, '0')}`;

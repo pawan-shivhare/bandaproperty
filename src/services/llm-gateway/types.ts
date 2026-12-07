@@ -94,6 +94,26 @@ export interface ProviderTranscribeOutput {
   duration?: number;
 }
 
+// ── The LLM port: the only AI interface the rest of the app sees ──────────────
+
+export interface LlmUsage {
+  calls: number;
+  failed: number;
+  fallbacks: number;
+  rateLimited: number;
+}
+
+/**
+ * Every service talks to AI through this port and nothing else. LlmGateway implements it
+ * (task routing over the providers in config/llm.json). Anything else that implements it
+ * (another gateway, an external proxy, a test fake) plugs in with createApp(env, { llm }).
+ */
+export interface LlmPort {
+  chat<T = unknown>(req: ChatRequest<T>): Promise<ChatResult<T>>;
+  transcribe(req: TranscribeRequest, task?: string): Promise<TranscribeResult>;
+  usage(since: Date): Promise<LlmUsage>;
+}
+
 // ── What a provider adapter implements ────────────────────────────────────────
 
 export interface ProviderChatInput {

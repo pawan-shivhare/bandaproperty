@@ -9,7 +9,7 @@ import type { ApprovalsService } from '../approvals';
 import type { KnowledgeService } from '../knowledge';
 import type { LeadsService } from '../leads';
 import type { ListingsService } from '../listings';
-import type { LlmGateway } from '../llm-gateway';
+import type { LlmPort, LlmUsage } from '../llm-gateway';
 import type { MessagingService } from '../messaging';
 import type { ShortsService } from '../shorts';
 import type { SocialService } from '../social';
@@ -29,7 +29,7 @@ export interface ReportData {
   ads: Awaited<ReturnType<AdsService['summary']>>;
   shorts: Awaited<ReturnType<ShortsService['stats']>>;
   approvalsPending: number;
-  ai: Awaited<ReturnType<LlmGateway['usage']>>;
+  ai: LlmUsage;
   templates: { used: number; cap: number };
   verifyPending: number;
 }
@@ -41,7 +41,7 @@ export interface ReportsDeps {
   ads: AdsService;
   shorts: ShortsService;
   approvals: ApprovalsService;
-  llm: LlmGateway;
+  llm: LlmPort;
   messaging: MessagingService;
   knowledge: KnowledgeService;
   now: () => Date;

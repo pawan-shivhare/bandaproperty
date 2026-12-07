@@ -1,5 +1,7 @@
-// Agent eval: real Groq/NVIDIA calls, so it is separate from `npm test`.
-//   GROQ_API_KEY=... NVIDIA_API_KEY=... npm run eval
+// Agent eval: real model calls, so it is separate from `npm test`.
+// Keys come from the environment or .dev.vars, for every keyEnv in config/llm.json.
+//   npm run eval                                   models from the active profile (LLM_PROFILE, default "default")
+//   LLM_PROFILE=nvidia-first npm run eval          a profile's buyer-chat models
 //   EVAL_MODELS="groq:openai/gpt-oss-120b,nvidia:openai/gpt-oss-120b" EVAL_LIMIT=10 npm run eval
 import { existsSync, readFileSync } from 'node:fs';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
@@ -18,6 +20,8 @@ function devVars(): Record<string, string> {
 export default defineConfig(async () => {
   const vars = { ...devVars(), ...process.env };
   const pick = (k: string) => (vars[k] ? { [k]: vars[k]! } : {});
+  const llm = JSON.parse(readFileSync('config/llm.json', 'utf8')) as { providers: Record<string, { keyEnv?: string }> };
+  const keys = Object.values(llm.providers).flatMap((p) => (p.keyEnv ? [p.keyEnv] : []));
   return {
     plugins: [
       cloudflareTest({
@@ -26,8 +30,8 @@ export default defineConfig(async () => {
         miniflare: {
           bindings: {
             TEST_MIGRATIONS: await readD1Migrations('./migrations'),
-            ...pick('GROQ_API_KEY'),
-            ...pick('NVIDIA_API_KEY'),
+            ...Object.assign({}, ...keys.map(pick)),
+            ...pick('LLM_PROFILE'),
             EVAL_MODELS: vars.EVAL_MODELS ?? '',
             EVAL_LIMIT: vars.EVAL_LIMIT ?? '',
           },

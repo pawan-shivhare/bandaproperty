@@ -15,7 +15,7 @@ import { ApprovalsService } from './services/approvals';
 import { KnowledgeService } from './services/knowledge';
 import { LeadsService } from './services/leads';
 import { ListingsService } from './services/listings';
-import { buildProviders, LlmGateway, type LlmConfig, type Provider } from './services/llm-gateway';
+import { buildProviders, llmConfig, LlmGateway, type LlmConfig, type LlmPort, type Provider } from './services/llm-gateway';
 import { MediaService } from './services/media';
 import { mediaRoutes } from './services/media/routes';
 import { OutreachService } from './services/outreach';
@@ -35,6 +35,8 @@ export interface AppOptions {
   /** Overrides for tests (fakes) or future providers. */
   wa?: WhatsAppPort;
   llmProviders?: Record<string, Provider>;
+  /** Replaces the whole LLM gateway with any other LlmPort implementation. */
+  llm?: LlmPort;
   /** Replaces config/llm.json (the eval uses this to test one model at a time). */
   llmConfig?: LlmConfig;
   conversations?: ConversationsPort;
@@ -55,7 +57,7 @@ export interface App {
   listings: ListingsService;
   media: MediaService;
   site: SiteService;
-  llm: LlmGateway;
+  llm: LlmPort;
   leads: LeadsService;
   knowledge: KnowledgeService;
   wa: WhatsAppPort;
@@ -87,7 +89,16 @@ export function createApp(env: Env, opts: AppOptions = {}): App {
   const listings = new ListingsService(env.DB, bus, now);
   const media = new MediaService(env.MEDIA, env.SITE_URL, now);
   const site = new SiteService({ listings, media, siteUrl: env.SITE_URL, businessNumber: env.BUSINESS_WHATSAPP, now });
-  const llm = new LlmGateway({ db: env.DB, providers: opts.llmProviders ?? buildProviders(env), config: opts.llmConfig, defer, now });
+  const llm =
+    opts.llm ??
+    new LlmGateway({
+      db: env.DB,
+      providers: opts.llmProviders ?? buildProviders(env, opts.llmConfig ?? llmConfig),
+      config: opts.llmConfig,
+      profile: env.LLM_PROFILE,
+      defer,
+      now,
+    });
   const leads = new LeadsService(env.DB, bus, listings, now);
   const knowledge = new KnowledgeService();
   const wa =

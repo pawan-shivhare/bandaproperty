@@ -16,12 +16,15 @@ export interface Env {
   OWNER_NUMBERS: string;
   DRY_RUN: string;
   GRAPH_API_VERSION: string;
+  /** Which model set from config/llm.json profiles to use. Empty or "default" = the default models. */
+  LLM_PROFILE?: string;
 
   // Secrets (wrangler secret put …)
   WA_ACCESS_TOKEN?: string;
   WA_PHONE_NUMBER_ID?: string;
   WA_APP_SECRET?: string;
   WA_VERIFY_TOKEN?: string;
+  // LLM keys: whatever secret names config/llm.json gives as keyEnv (these two today).
   GROQ_API_KEY?: string;
   NVIDIA_API_KEY?: string;
   META_PAGE_ID?: string;

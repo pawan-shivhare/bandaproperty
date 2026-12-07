@@ -1,7 +1,7 @@
-// Checks that every model in config/llm.json is reachable with your free keys.
+// Checks that every model in config/llm.json (default tasks and every profile) is reachable.
 //   npm run llm:check            list each provider's models and mark what config uses
 //   npm run llm:check -- --ping  also send a one-line test chat to every chat model
-// Keys come from the environment or from .dev.vars (GROQ_API_KEY=..., NVIDIA_API_KEY=...).
+// Keys come from the environment or from .dev.vars, under each provider's keyEnv name.
 import { existsSync, readFileSync } from 'node:fs';
 
 const config = JSON.parse(readFileSync('config/llm.json', 'utf8'));
@@ -14,24 +14,29 @@ if (existsSync('.dev.vars')) {
 }
 const ping = process.argv.includes('--ping');
 
-const used = new Map(); // "provider:model" → tasks
-for (const [task, list] of Object.entries(config.tasks)) {
-  for (const id of list) used.set(id, [...(used.get(id) ?? []), task]);
-}
+const used = new Map(); // "provider:model" → tasks (a profile's tasks as task@profile)
+const mark = (routes, suffix) => {
+  for (const [task, list] of Object.entries(routes)) {
+    for (const id of list) used.set(id, [...(used.get(id) ?? []), `${task}${suffix}`]);
+  }
+};
+mark(config.tasks, '');
+for (const [name, routes] of Object.entries(config.profiles ?? {})) mark(routes, `@${name}`);
 
 let problems = 0;
 for (const [name, p] of Object.entries(config.providers)) {
   if (p.type !== 'openai-compatible') continue;
-  const key = env[p.keyEnv];
+  const key = p.keyEnv ? env[p.keyEnv] : undefined;
+  const auth = key ? { authorization: `Bearer ${key}` } : {};
   console.log(`\n${name} (${p.baseUrl})`);
-  if (!key) {
+  if (p.keyEnv && !key) {
     console.log(`  ✗ ${p.keyEnv} is not set`);
     problems++;
     continue;
   }
   let available = new Set();
   try {
-    const res = await fetch(`${p.baseUrl}/models`, { headers: { authorization: `Bearer ${key}` } });
+    const res = await fetch(`${p.baseUrl}/models`, { headers: auth });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     available = new Set(((await res.json()).data ?? []).map((m) => m.id));
   } catch (err) {
@@ -45,12 +50,12 @@ for (const [name, p] of Object.entries(config.providers)) {
     const ok = available.has(model);
     if (!ok) problems++;
     let note = '';
-    if (ok && ping && !tasks.includes('transcribe')) {
+    if (ok && ping && !tasks.some((t) => t.startsWith('transcribe'))) {
       const started = Date.now();
       try {
         const res = await fetch(`${p.baseUrl}/chat/completions`, {
           method: 'POST',
-          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+          headers: { ...auth, 'content-type': 'application/json' },
           body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Reply with the single word: ok' }], max_tokens: 200 }),
         });
         note = res.ok ? ` · ping ${Date.now() - started} ms` : ` · ping failed ${res.status}`;

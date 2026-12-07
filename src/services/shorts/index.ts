@@ -17,7 +17,7 @@ import { hmacSha256Hex, safeEqual } from '../../core/http';
 import { newId } from '../../core/ids';
 import type { ApprovalsService } from '../approvals';
 import { chips, priceText, type Listing, type ListingsService } from '../listings';
-import { LlmUnavailableError, type LlmGateway, type TranscribeResult } from '../llm-gateway';
+import { LlmUnavailableError, type LlmPort, type TranscribeResult } from '../llm-gateway';
 import type { MediaService } from '../media';
 import type { MessagingService } from '../messaging';
 import type { SocialService } from '../social';
@@ -83,7 +83,7 @@ const ACTIVE: ShortStatus[] = ['queued', 'planned', 'rendering', 'manual_render'
 export interface ShortsDeps {
   db: D1Database;
   bus: EventBus;
-  llm: LlmGateway;
+  llm: LlmPort;
   listings: ListingsService;
   media: MediaService;
   approvals: ApprovalsService;

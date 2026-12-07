@@ -1,9 +1,11 @@
 # Copy to .dev.vars for `npm run dev`, `npm run llm:check` and `npm run eval`. Never commit .dev.vars.
 # For the deployed dev Worker set each one with:  npx wrangler secret put NAME --env dev
 
-# LLM gateway (free tiers)
+# LLM gateway: one key per provider in config/llm.json, under its keyEnv name (free tiers today).
 GROQ_API_KEY=
 NVIDIA_API_KEY=
+# Optional: try another model set from config/llm.json profiles locally (default = the tasks lists).
+# LLM_PROFILE=nvidia-first
 
 # WhatsApp Cloud API (dev: Meta's test number)
 WA_ACCESS_TOKEN=

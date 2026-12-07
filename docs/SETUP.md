@@ -87,6 +87,47 @@ larger models). The gateway falls back to the next model on 429/5xx/timeouts and
 for its `retry-after`. The daily report shows calls, fallbacks and failures; when failures stay high,
 add a paid model to the busiest task's list.
 
+### Switching LLMs
+
+Every AI call in the app goes through one port, `LlmPort` (`chat`, `transcribe`, `usage`), in
+`src/services/llm-gateway`. No service knows which provider or model answers. `config/llm.json`
+decides that:
+
+| Part | What it holds |
+|---|---|
+| `providers` | How to reach each API: `type`, `baseUrl`, and `keyEnv`, the **name** of the secret holding the key (never the key: the repo is public) |
+| `tasks` | The default models for each task, tried in order, as `provider:model` |
+| `profiles` | Named switches. A profile lists only the tasks it changes; the rest keep the defaults |
+
+**Switch the whole app to another model set:** set `LLM_PROFILE` in `wrangler.jsonc` (`env.dev.vars`)
+to a profile name, for example `nvidia-first` (NVIDIA first, for days when Groq's free limits run
+out), and deploy. `default` (or empty) means the `tasks` lists. An unknown name keeps the defaults and
+logs an error.
+
+**Add a new LLM provider** (when you have its key):
+1. Any OpenAI-compatible API (most providers, and self-hosted gateways such as a LiteLLM proxy or
+   Ollama): add it under `providers` with `"type": "openai-compatible"`, its `baseUrl` and a
+   `keyEnv` name, then set the key:
+   ```bash
+   npx wrangler secret put <KEY_NAME> --env dev
+   ```
+   For local runs, put `<KEY_NAME>=...` in `.dev.vars`. A gateway that needs no key: leave out `keyEnv`.
+2. Put its models in a task's list, or in a new profile (for example `"paid": { "buyer-chat": [...] }`)
+   and set `LLM_PROFILE` to it.
+3. Check it, then score it on the buyer chats (a model needs ≥ 90%):
+   ```bash
+   npm run llm:check -- --ping
+   ```
+   ```bash
+   LLM_PROFILE=<profile> npm run eval
+   ```
+4. An API that is not OpenAI-compatible needs one adapter file in
+   `src/services/llm-gateway/providers/` and one line in the `PROVIDER_TYPES` table there.
+
+`npm test` validates `config/llm.json` (unknown provider, task name typo, a key pasted where its name
+belongs), so a broken switch fails before deploy. To replace the gateway entirely (for example with
+an external one), pass any `LlmPort` to `createApp(env, { llm })`.
+
 ## 5. WhatsApp
 
 1. Meta app → WhatsApp → **Configuration** → Webhook: callback URL `https://<dev worker>/webhooks/whatsapp`, verify token = `WA_VERIFY_TOKEN`. Subscribe to **messages** (and, for the real number later, **smb_message_echoes**, which is how the bot sees Rajaram ji replying from the WhatsApp Business app and steps back for 12 hours).

@@ -1,13 +1,14 @@
 /**
- * One adapter for every OpenAI-compatible API (Groq, NVIDIA, and later any other).
- * Plain fetch, no SDK.
+ * One adapter for every OpenAI-compatible API (Groq, NVIDIA, and later any other),
+ * including a self-hosted gateway or proxy in front of other models. Plain fetch, no SDK.
  */
 import { ProviderError, type ChatMessage, type ChatProvider, type ProviderChatInput, type ProviderChatOutput, type ProviderTranscribeInput, type ProviderTranscribeOutput, type TranscribeProvider } from '../types';
 
 export interface OpenAICompatibleOptions {
   name: string;
   baseUrl: string;
-  apiKey: string;
+  /** Omitted for a gateway that needs no key. */
+  apiKey?: string;
   /** How the API accepts structured output: a full JSON Schema, plain JSON mode, or neither. */
   structured?: 'json_schema' | 'json_object' | 'none';
   timeoutMs?: number;
@@ -95,7 +96,7 @@ export class OpenAICompatibleProvider implements ChatProvider, TranscribeProvide
     try {
       res = await this.fetcher(url, {
         method: 'POST',
-        headers: { authorization: `Bearer ${this.opts.apiKey}`, accept: 'application/json', ...headers },
+        headers: { ...(this.opts.apiKey ? { authorization: `Bearer ${this.opts.apiKey}` } : {}), accept: 'application/json', ...headers },
         body,
         signal: AbortSignal.timeout(timeoutMs ?? this.opts.timeoutMs ?? 20_000),
       });

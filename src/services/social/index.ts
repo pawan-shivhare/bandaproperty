@@ -15,7 +15,7 @@ import { newId } from '../../core/ids';
 import { refTag, waChatLink } from '../../core/refcode';
 import type { ApprovalsService } from '../approvals';
 import { chips, priceText, type Listing, type ListingsService } from '../listings';
-import type { LlmGateway } from '../llm-gateway';
+import type { LlmPort } from '../llm-gateway';
 import type { MediaService } from '../media';
 import { PHOTO_PLATFORMS, PLATFORMS, type Platform, type PostKind, type PostStatus, type Publisher, type SocialPost } from './types';
 
@@ -34,7 +34,7 @@ type Copy = z.infer<typeof CopySchema>;
 
 export interface SocialDeps {
   db: D1Database;
-  llm: LlmGateway;
+  llm: LlmPort;
   listings: ListingsService;
   media: MediaService;
   approvals: ApprovalsService;

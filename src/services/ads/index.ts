@@ -15,7 +15,7 @@ import { newId } from '../../core/ids';
 import type { ApprovalsService } from '../approvals';
 import type { LeadsService } from '../leads';
 import { chips, priceText, type Listing, type ListingsService } from '../listings';
-import type { LlmGateway } from '../llm-gateway';
+import type { LlmPort } from '../llm-gateway';
 import type { MediaService } from '../media';
 import type { MessagingService } from '../messaging';
 import type { AdCampaign, AdStatus, AdsPort } from './types';
@@ -31,7 +31,7 @@ const AdCopySchema = z.object({
 
 export interface AdsDeps {
   db: D1Database;
-  llm: LlmGateway;
+  llm: LlmPort;
   listings: ListingsService;
   media: MediaService;
   approvals: ApprovalsService;

@@ -32,8 +32,9 @@ src/
   app.ts              composition root: builds services, wires events, picks adapters
   core/               config, env, event bus (D1 outbox with retries), router, ids, ref codes, money
   services/
-    llm-gateway/      the only path to AI: Groq + NVIDIA free tiers, per-task model lists, fallback,
-                      cool-downs, JSON schema checks with one repair, tool loop, usage log
+    llm-gateway/      the only path to AI (services see just the LlmPort interface): per-task model
+                      lists, switchable profiles (LLM_PROFILE), fallback, cool-downs, JSON schema
+                      checks with one repair, tool loop, usage log. Groq + NVIDIA free tiers today.
     site/  listings/  media/
     messaging/        WhatsApp webhook, one Durable Object per chat (order, debounce, human mode)
     buyer-agent/  owner-agent/  leads/  knowledge/  approvals/
@@ -43,7 +44,7 @@ src/
     outreach/         matches, follow-ups, review requests (opt-in and template rules)
     reports/          daily / weekly WhatsApp summary
   integrations/       whatsapp-cloud, meta-graph, meta-ads, youtube, github-dispatch
-config/               llm.json (task → models) · rules.json (handoff) · caps.json (limits) · areas.json
+config/               llm.json (providers, task → models, profiles) · rules.json (handoff) · caps.json (limits) · areas.json
 knowledge/            FAQ in Hinglish (built into the Worker by scripts/build-knowledge.mjs)
 migrations/           D1 schema, one file per service
 scripts/shorts/       the ffmpeg renderer (runs on GitHub Actions or by hand)
@@ -89,4 +90,5 @@ npm run deploy:dev
 Everything runs on free tiers (Cloudflare Workers/D1/R2/Durable Objects, Groq, NVIDIA, GitHub
 Actions on a public repo, Meta and YouTube APIs). The only paid parts are **WhatsApp template
 messages** (capped per month) and **ad spend** (capped per day). A paid LLM can be added later in
-`config/llm.json` when the weekly report shows free limits being hit or the eval drops below 90%.
+`config/llm.json` when the weekly report shows free limits being hit or the eval drops below 90%
+(see "Switching LLMs" in docs/SETUP.md: a config change, not a code change).

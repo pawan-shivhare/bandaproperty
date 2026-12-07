@@ -1,18 +1,17 @@
 /**
- * llm-gateway: the only way any service talks to an AI model.
+ * llm-gateway: the only way any service talks to an AI model. It implements LlmPort.
  *
- * - Routes each task to an ordered list of models (config/llm.json).
+ * - Routes each task to an ordered list of models (config/llm.json, switched with LLM_PROFILE).
  * - Falls back to the next model on rate limits, server errors, timeouts or bad output.
  * - Cools down a model that was rate-limited so the next request skips it.
  * - Checks structured output with zod and asks once for a repair.
  * - Logs every attempt to D1 (llm_calls).
  */
 import { z } from 'zod';
-import llmFile from '../../../config/llm.json';
 import type { Env } from '../../core/env';
 import { newId } from '../../core/ids';
-import { OpenAICompatibleProvider } from './providers/openai-compatible';
-import { WorkersAiProvider } from './providers/workers-ai';
+import { llmConfig, withProfile, type LlmConfig } from './config';
+import { PROVIDER_TYPES } from './providers';
 import {
   BadOutputError,
   LlmUnavailableError,
@@ -20,6 +19,8 @@ import {
   type ChatMessage,
   type ChatRequest,
   type ChatResult,
+  type LlmPort,
+  type LlmUsage,
   type Provider,
   type ToolCall,
   type TranscribeRequest,
@@ -27,38 +28,16 @@ import {
 } from './types';
 
 export * from './types';
+export { DEFAULT_PROFILE, LlmConfigSchema, llmConfig, withProfile, type LlmConfig } from './config';
+export { PROVIDER_TYPES, type ProviderType } from './providers';
 export { runToolLoop, type AgentTool, type ToolLoopResult } from './tool-loop';
 
-const ProviderConfigSchema = z.object({
-  type: z.enum(['openai-compatible', 'workers-ai']),
-  baseUrl: z.string().url().optional(),
-  keyEnv: z.string().optional(),
-  timeoutMs: z.number().int().positive().optional(),
-  structured: z.enum(['json_schema', 'json_object', 'none']).optional(),
-});
-
-const LlmConfigSchema = z.object({
-  providers: z.record(z.string(), ProviderConfigSchema),
-  defaults: z.object({ temperature: z.number(), maxTokens: z.number().int().positive() }),
-  tasks: z.record(z.string(), z.array(z.string().regex(/^[\w-]+:.+$/)).min(1)),
-  modelParams: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
-});
-export type LlmConfig = z.infer<typeof LlmConfigSchema>;
-
-export const llmConfig: LlmConfig = LlmConfigSchema.parse(llmFile);
-
-/** Builds the providers that have keys configured. A provider without a key is simply skipped. */
+/** Builds every provider in config that can run here. One without its key (or binding) is simply skipped. */
 export function buildProviders(env: Env, config: LlmConfig = llmConfig): Record<string, Provider> {
   const out: Record<string, Provider> = {};
-  for (const [name, p] of Object.entries(config.providers)) {
-    if (p.type === 'workers-ai') {
-      if (env.AI) out[name] = new WorkersAiProvider(env.AI);
-      continue;
-    }
-    const key = p.keyEnv ? (env as unknown as Record<string, string | undefined>)[p.keyEnv] : undefined;
-    if (key && p.baseUrl) {
-      out[name] = new OpenAICompatibleProvider({ name, baseUrl: p.baseUrl, apiKey: key, structured: p.structured, timeoutMs: p.timeoutMs });
-    }
+  for (const [name, settings] of Object.entries(config.providers)) {
+    const provider = PROVIDER_TYPES[settings.type](name, settings, env);
+    if (provider) out[name] = provider;
   }
   return out;
 }
@@ -73,6 +52,8 @@ export interface GatewayDeps {
   db: D1Database;
   providers: Record<string, Provider>;
   config?: LlmConfig;
+  /** A profile from config/llm.json (LLM_PROFILE). Empty or "default" = the default models. */
+  profile?: string;
   defer?: (p: Promise<unknown>) => void;
   now?: () => Date;
   cooldowns?: Map<string, number>;
@@ -92,14 +73,14 @@ const COOLDOWN = {
   brokenMs: 10 * 60_000, // bad key, unknown/retired model
 };
 
-export class LlmGateway {
+export class LlmGateway implements LlmPort {
   private config: LlmConfig;
   private cooldowns: Map<string, number>;
   private defer: (p: Promise<unknown>) => void;
   private now: () => Date;
 
   constructor(private deps: GatewayDeps) {
-    this.config = deps.config ?? llmConfig;
+    this.config = withProfile(deps.config ?? llmConfig, deps.profile);
     this.cooldowns = deps.cooldowns ?? sharedCooldowns;
     this.defer = deps.defer ?? ((p) => void p.catch(() => {}));
     this.now = deps.now ?? (() => new Date());
@@ -168,7 +149,7 @@ export class LlmGateway {
   }
 
   /** Usage since a time, for reports: attempts, failed attempts, and answers that needed a fallback model. */
-  async usage(since: Date): Promise<{ calls: number; failed: number; fallbacks: number; rateLimited: number }> {
+  async usage(since: Date): Promise<LlmUsage> {
     const row = await this.deps.db
       .prepare(
         `SELECT COUNT(*) AS calls,

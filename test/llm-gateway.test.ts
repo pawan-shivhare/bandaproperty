@@ -1,9 +1,22 @@
 import { env } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { LlmGateway, LlmUnavailableError, ProviderError, runToolLoop, type LlmConfig } from '../src/services/llm-gateway';
+import { createApp } from '../src/app';
+import type { Env } from '../src/core/env';
+import {
+  buildProviders,
+  LlmConfigSchema,
+  llmConfig,
+  LlmGateway,
+  LlmUnavailableError,
+  ProviderError,
+  runToolLoop,
+  withProfile,
+  type LlmConfig,
+  type LlmPort,
+} from '../src/services/llm-gateway';
 import { OpenAICompatibleProvider } from '../src/services/llm-gateway/providers/openai-compatible';
-import { call, Clock, say, ScriptedProvider } from './helpers';
+import { call, Clock, FakeWhatsApp, say, ScriptedProvider } from './helpers';
 
 const config: LlmConfig = {
   providers: {
@@ -91,6 +104,67 @@ describe('llm gateway', () => {
   });
 });
 
+describe('switching LLMs', () => {
+  const switchable: LlmConfig = { ...config, profiles: { 'b-first': { chat: ['b:model-2', 'a:model-1'] } } };
+  const make = (profile: string | undefined, a = new ScriptedProvider(), b = new ScriptedProvider()) =>
+    new LlmGateway({ db: env.DB, providers: { a, b }, config: switchable, profile, cooldowns: new Map(), defer: () => {} });
+
+  it('LLM_PROFILE swaps in a profile; tasks the profile does not list keep their default models', async () => {
+    const a = new ScriptedProvider();
+    a.transcripts.push('from a');
+    const b = new ScriptedProvider([say('from b')]);
+    const llm = make('b-first', a, b);
+    expect(llm.route('chat').map((r) => r.id)).toEqual(['b:model-2', 'a:model-1']);
+    expect((await llm.chat({ task: 'chat', messages: [] })).provider).toBe('b');
+    expect((await llm.transcribe({ audio: new ArrayBuffer(4), mime: 'audio/ogg' })).provider).toBe('a');
+    expect(make('default').route('chat')[0]!.id).toBe('a:model-1');
+    expect(make('').route('chat')[0]!.id).toBe('a:model-1');
+  });
+
+  it('an unknown profile keeps the default models and says so in the logs', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(make('b-frist').route('chat')[0]!.id).toBe('a:model-1');
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('"b-frist"'));
+    logged.mockRestore();
+  });
+
+  it('rejects config mistakes at startup (and so in every test run, before a deploy)', () => {
+    const valid = (c: unknown) => LlmConfigSchema.safeParse(c).success;
+    expect(valid(switchable)).toBe(true);
+    expect(valid({ ...config, tasks: { chat: ['c:model'] } })).toBe(false); // provider not declared
+    expect(valid({ ...config, profiles: { x: { chatt: ['a:model-1'] } } })).toBe(false); // task name typo
+    expect(valid({ ...config, profiles: { default: { chat: ['a:model-1'] } } })).toBe(false); // reserved name
+    expect(valid({ ...config, providers: { ...config.providers, c: { type: 'some-new-api' } } })).toBe(false); // no adapter registered
+    expect(valid({ ...config, providers: { ...config.providers, a: { ...config.providers.a!, keyEnv: 'gsk_live_123' } } })).toBe(false); // a key pasted instead of its name
+  });
+
+  it('the shipped config/llm.json profiles only change known tasks', () => {
+    for (const name of Object.keys(llmConfig.profiles ?? {})) {
+      expect(Object.keys(withProfile(llmConfig, name).tasks)).toEqual(Object.keys(llmConfig.tasks));
+    }
+  });
+
+  it('builds every provider the config declares: keyed ones once their secret is set, keyless ones (a local gateway) always', () => {
+    const cfg: LlmConfig = { ...config, providers: { ...config.providers, local: { type: 'openai-compatible', baseUrl: 'http://localhost:4000/v1' } } };
+    expect(Object.keys(buildProviders({ ...env, A: 'key-a' } as unknown as Env, cfg)).sort()).toEqual(['a', 'local']);
+  });
+
+  it('createApp takes any LlmPort in place of the gateway, and every service uses it', async () => {
+    const asked: string[] = [];
+    const port: LlmPort = {
+      chat: async (req) => (asked.push(req.task), { text: 'from my port', toolCalls: [], provider: 'mine', model: 'x' }),
+      transcribe: async () => ({ text: '', provider: 'mine', model: 'x' }),
+      usage: async () => ({ calls: 7, failed: 0, fallbacks: 0, rateLimited: 0 }),
+    };
+    const app = createApp(env, { llm: port, wa: new FakeWhatsApp() });
+    expect(app.llm).toBe(port);
+    expect((await app.reports.collect('daily')).ai.calls).toBe(7);
+    const res = await runToolLoop(app.llm, { task: 'buyer-chat', messages: [], tools: [], maxSteps: 2 });
+    expect(res.reply).toBe('from my port');
+    expect(asked).toEqual(['buyer-chat']);
+  });
+});
+
 describe('tool loop', () => {
   it('runs tools, returns argument errors to the model, and stops at maxSteps', async () => {
     const seen: number[] = [];
@@ -137,6 +211,18 @@ describe('openai-compatible provider', () => {
     expect(body.messages[0].tool_calls[0]).toEqual({ id: 't0', type: 'function', function: { name: 'search_listings', arguments: '{"type":"plot"}' } });
     expect(body.messages[1]).toEqual({ role: 'tool', tool_call_id: 't0', content: '[]' });
     expect(body.tools[0].type).toBe('function');
+  });
+
+  it('sends the key as a Bearer token, and no Authorization header to a keyless gateway', async () => {
+    const seen: (string | null)[] = [];
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      seen.push(new Headers(init.headers).get('authorization'));
+      return Response.json({ choices: [{ message: { content: 'ok' } }] });
+    }) as unknown as typeof fetch;
+    const input = { model: 'm', messages: [], temperature: 0, maxTokens: 1 };
+    await new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://x/v1', apiKey: 'k', fetch: fetcher }).chat(input);
+    await new OpenAICompatibleProvider({ name: 'local', baseUrl: 'http://localhost:4000/v1', fetch: fetcher }).chat(input);
+    expect(seen).toEqual(['Bearer k', null]);
   });
 
   it('turns 429 responses into ProviderErrors with retry-after', async () => {

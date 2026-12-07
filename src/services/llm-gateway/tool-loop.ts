@@ -3,8 +3,7 @@
  * Capped at maxSteps; after that the model must answer without tools.
  */
 import { z } from 'zod';
-import type { LlmGateway } from './index';
-import type { ChatMessage, ToolSpec } from './types';
+import type { ChatMessage, LlmPort, ToolSpec } from './types';
 
 export interface AgentTool<A = any> {
   name: string;
@@ -20,7 +19,7 @@ export interface ToolLoopResult {
 }
 
 export async function runToolLoop(
-  llm: LlmGateway,
+  llm: Pick<LlmPort, 'chat'>,
   opts: { task: string; messages: ChatMessage[]; tools: AgentTool[]; maxSteps: number },
 ): Promise<ToolLoopResult> {
   const specs: ToolSpec[] = opts.tools.map((t) => ({
