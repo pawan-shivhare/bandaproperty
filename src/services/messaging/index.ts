@@ -41,13 +41,13 @@ export class MessagingService {
   }
 
   /** Sends an approved template unless this month's cap is reached. Returns false when capped. */
-  async sendTemplate(to: string, name: string, params: string[]): Promise<boolean> {
+  async sendTemplate(to: string, name: string, params: string[], buttonPayloads?: string[]): Promise<boolean> {
     if ((await this.templatesThisMonth()) >= caps.whatsapp.monthlyTemplateCap) {
       console.warn(`template cap reached, not sending ${name} to ${to}`);
       return false;
     }
     try {
-      const { id } = await this.d.wa.sendTemplate(to, name, caps.whatsapp.templateLanguage, params);
+      const { id } = await this.d.wa.sendTemplate(to, name, caps.whatsapp.templateLanguage, params, buttonPayloads);
       this.log(to, 'template', 'sent', id, undefined, name);
       return true;
     } catch (err) {
@@ -57,15 +57,24 @@ export class MessagingService {
   }
 
   /**
-   * Alerts every owner number. Inside the 24-hour window a normal message is free; outside it the
-   * approved owner_alert template is used (a paid utility message).
+   * Messages every owner number. Inside the 24-hour window normal messages are free (with an optional
+   * photo/video preview and reply buttons); outside it an approved template is used (a paid utility
+   * message): owner_alert by default, or the one given.
    */
-  async notifyOwners(text: string): Promise<void> {
+  async notifyOwners(
+    text: string,
+    opts: { preview?: Outbound; buttons?: { id: string; title: string }[]; template?: { name: string; params: string[]; buttonPayloads?: string[] } } = {},
+  ): Promise<void> {
     const failures: string[] = [];
     for (const owner of this.d.owners) {
       try {
-        if (await this.d.leads.inServiceWindow(owner)) await this.send(owner, { kind: 'text', body: text });
-        else await this.sendTemplate(owner, caps.whatsapp.ownerAlertTemplate, [text]);
+        if (await this.d.leads.inServiceWindow(owner)) {
+          if (opts.preview) await this.send(owner, opts.preview);
+          await this.send(owner, opts.buttons?.length ? { kind: 'buttons', body: text, buttons: opts.buttons } : { kind: 'text', body: text });
+        } else {
+          const t = opts.template ?? { name: caps.whatsapp.ownerAlertTemplate, params: [text] };
+          await this.sendTemplate(owner, t.name, t.params, t.buttonPayloads);
+        }
       } catch (err) {
         failures.push(`${owner}: ${err instanceof Error ? err.message : String(err)}`);
       }

@@ -40,16 +40,13 @@ export class WhatsAppCloudClient implements WhatsAppPort {
     return this.post({ recipient_type: 'individual', to, ...toWire(msg) });
   }
 
-  async sendTemplate(to: string, name: string, language: string, params: string[]): Promise<{ id?: string }> {
-    return this.post({
-      to,
-      type: 'template',
-      template: {
-        name,
-        language: { code: language },
-        components: params.length ? [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text: templateSafe(text) })) }] : [],
-      },
-    });
+  async sendTemplate(to: string, name: string, language: string, params: string[], buttonPayloads: string[] = []): Promise<{ id?: string }> {
+    const components: Record<string, unknown>[] = [];
+    if (params.length) components.push({ type: 'body', parameters: params.map((text) => ({ type: 'text', text: templateSafe(text) })) });
+    buttonPayloads.forEach((payload, index) =>
+      components.push({ type: 'button', sub_type: 'quick_reply', index: String(index), parameters: [{ type: 'payload', payload }] }),
+    );
+    return this.post({ to, type: 'template', template: { name, language: { code: language }, components } });
   }
 
   async markRead(messageId: string, typing = false): Promise<void> {

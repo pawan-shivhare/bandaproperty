@@ -2,10 +2,12 @@
  * Composition root: builds every service with its dependencies and wires events.
  * This is the only file that knows about all services. Services only see what they are given.
  */
-import { ownerNumbers, type Env } from './core/env';
+import { isDryRun, ownerNumbers, type Env } from './core/env';
 import { EventBus } from './core/events';
 import { Router } from './core/http';
+import { FacebookPagePublisher, InstagramPublisher, MetaGraph } from './integrations/meta-graph';
 import { WhatsAppCloudClient } from './integrations/whatsapp-cloud';
+import { ApprovalsService } from './services/approvals';
 import { KnowledgeService } from './services/knowledge';
 import { LeadsService } from './services/leads';
 import { ListingsService } from './services/listings';
@@ -16,6 +18,8 @@ import { DurableConversations, MessagingService, unconfiguredWhatsApp, type Conv
 import { messagingRoutes } from './services/messaging/routes';
 import { SiteService } from './services/site';
 import { siteRoutes } from './services/site/routes';
+import { SocialService, type Platform, type Publisher } from './services/social';
+import { caps } from './core/config';
 
 export interface AppOptions {
   defer?: (p: Promise<unknown>) => void;
@@ -26,6 +30,9 @@ export interface AppOptions {
   /** Replaces config/llm.json (the eval uses this to test one model at a time). */
   llmConfig?: LlmConfig;
   conversations?: ConversationsPort;
+  publishers?: Partial<Record<Platform, Publisher>>;
+  /** Overrides DRY_RUN (tests of the real publishing path). */
+  dryRun?: boolean;
 }
 
 export interface App {
@@ -42,6 +49,8 @@ export interface App {
   wa: WhatsAppPort;
   messaging: MessagingService;
   conversations: ConversationsPort;
+  approvals: ApprovalsService;
+  social: SocialService;
 }
 
 export interface RouteCtx {
@@ -71,8 +80,20 @@ export function createApp(env: Env, opts: AppOptions = {}): App {
   const owners = ownerNumbers(env).filter((n) => n !== env.BUSINESS_WHATSAPP.replace(/\D/g, ''));
   const messaging = new MessagingService({ db: env.DB, wa, leads, owners, businessNumber: env.BUSINESS_WHATSAPP, defer, now });
   const conversations = opts.conversations ?? new DurableConversations(env.CONVERSATIONS);
+  const approvals = new ApprovalsService(env.DB, bus, messaging, now);
+  const social = new SocialService({
+    db: env.DB,
+    llm,
+    listings,
+    media,
+    approvals,
+    publishers: opts.publishers ?? buildPublishers(env),
+    dryRun: opts.dryRun ?? isDryRun(env),
+    businessNumber: env.BUSINESS_WHATSAPP,
+    now,
+  });
 
-  const app: App = { env, now, defer, bus, listings, media, site, llm, leads, knowledge, wa, messaging, conversations };
+  const app: App = { env, now, defer, bus, listings, media, site, llm, leads, knowledge, wa, messaging, conversations, approvals, social };
   bus.attach(app);
   wireEvents(bus);
   return app;
@@ -86,6 +107,29 @@ function wireEvents(bus: EventBus): void {
     const why = HANDOFF_LABELS[reason.split(':')[0]!] ?? reason;
     await app.messaging.notifyOwners(`🔥 ${why}\n${await app.leads.describe(lead)}\nChat: https://wa.me/${lead.phone}`);
   });
+
+  // Organic social pipeline
+  bus.on('listing.published', 'social.plan-new', async ({ ref }, app) => void (await app.social.planForListing(ref, 'new_listing')));
+  bus.on('listing.paused', 'social.cancel-paused', async ({ ref }, app) => app.social.cancelForListing(ref));
+  bus.on('listing.sold', 'social.on-sold', async ({ ref }, app) => {
+    await app.social.cancelForListing(ref);
+    await app.social.planForListing(ref, 'sold');
+  });
+  bus.on('approval.granted', 'social.approved', async (p, app) => (p.kind === 'social_post' ? app.social.onApproval(p.subjectId, true) : undefined));
+  bus.on('approval.rejected', 'social.rejected', async (p, app) => (p.kind === 'social_post' ? app.social.onApproval(p.subjectId, false) : undefined));
+}
+
+/** Facebook and Instagram publishers, when their secrets are set. */
+function buildPublishers(env: Env): Partial<Record<Platform, Publisher>> {
+  const out: Partial<Record<Platform, Publisher>> = {};
+  if (!env.META_PAGE_TOKEN) return out;
+  const graph = new MetaGraph(env.GRAPH_API_VERSION);
+  if (env.META_PAGE_ID) out.facebook = new FacebookPagePublisher(graph, env.META_PAGE_ID, env.META_PAGE_TOKEN);
+  if (env.IG_USER_ID) {
+    const transform = caps.social.instagramImageTransform;
+    out.instagram = new InstagramPublisher(graph, env.IG_USER_ID, env.META_PAGE_TOKEN, (url) => (transform ? `${new URL(url).origin}${transform}${url}` : url));
+  }
+  return out;
 }
 
 const HANDOFF_LABELS: Record<string, string> = {

@@ -1,5 +1,5 @@
 /** Worker entry: HTTP routes, static assets and cron jobs. */
-import { buildRouter, createApp } from './app';
+import { buildRouter, createApp, type App } from './app';
 import type { Env } from './core/env';
 import { notFound, text } from './core/http';
 
@@ -24,8 +24,27 @@ export default {
 
   async scheduled(controller: ScheduledController, env: Env, exec: ExecutionContext): Promise<void> {
     const app = createApp(env, { defer: (p) => exec.waitUntil(p) });
-    await app.bus.deliver(); // retry any event deliveries that failed earlier
+    await runCron(app, controller.cron);
   },
 } satisfies ExportedHandler<Env>;
+
+/** Every 10 minutes: retry events, publish due posts. Daily (09:00 IST): plan re-shares, expire approvals. */
+export async function runCron(app: App, cron: string): Promise<void> {
+  const jobs: [string, () => Promise<unknown>][] = [];
+  if (cron === DAILY_CRON) {
+    // Plan first, so today's re-shares go out in this same run.
+    jobs.push(['approvals.expire', () => app.approvals.expireOld()], ['social.reshares', () => app.social.planReshares()]);
+  }
+  jobs.push(['events', () => app.bus.deliver()], ['social.publish', () => app.social.publishDue()]);
+  for (const [name, job] of jobs) {
+    try {
+      await job();
+    } catch (err) {
+      console.error(`cron job ${name} failed`, err); // one failing job must not stop the others
+    }
+  }
+}
+
+export const DAILY_CRON = '30 3 * * *';
 
 export { ConversationDO } from './services/messaging/conversation-do';

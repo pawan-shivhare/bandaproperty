@@ -9,13 +9,27 @@
   "social": {
     "requireApproval": false,
     "reshareEveryDays": 10,
-    "maxPostsPerDay": 3
+    "maxPostsPerDay": 3,
+    "maxResharesPerDay": 2,
+    "postingHoursIst": [
+      9,
+      21
+    ],
+    "hashtags": [
+      "#Banda",
+      "#BandaProperty",
+      "#BandaUP",
+      "#Bundelkhand",
+      "#UttarPradesh"
+    ],
+    "instagramImageTransform": ""
   },
   "whatsapp": {
     "monthlyTemplateCap": 300,
     "ownerAlertTemplate": "owner_alert",
     "followupTemplate": "lead_followup",
     "matchTemplate": "new_listing_match",
-    "templateLanguage": "en"
+    "templateLanguage": "en",
+    "approvalTemplate": "approval_request"
   }
 }

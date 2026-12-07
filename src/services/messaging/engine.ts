@@ -173,6 +173,12 @@ export class ConversationEngine {
     // 1. Taps on Haan/Nahi buttons.
     const rest: InboundMessage[] = [];
     for (const m of batch) {
+      const approval = /^apr:([\w-]+):(yes|no)$/.exec(m.buttonId ?? '');
+      if (approval) {
+        const { approval: a, changed } = await app.approvals.decide(approval[1]!, approval[2] === 'yes', phone);
+        out.push({ kind: 'text', body: !a ? 'Yeh request nahi mili.' : !changed ? `Iska faisla pehle hi ho chuka hai (${a.status}).` : approval[2] === 'yes' ? `✅ Approved: ${a.summary}` : `❌ Mana kar diya: ${a.summary}` });
+        continue;
+      }
       const tap = /^act:([\w-]+):(yes|no)$/.exec(m.buttonId ?? '');
       if (!tap) {
         rest.push(m);

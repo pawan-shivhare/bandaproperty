@@ -168,6 +168,7 @@ describe('owner conversation', () => {
     await send(OWNER, { text: 'haan' });
     expect((await app.listings.get('BP-001'))!.status).toBe('sold');
     expect(wa.textsTo(OWNER).at(-1)).toContain('BP-001 SOLD');
-    expect(groq.calls).toHaveLength(2); // the "haan" did not need the AI
+    // The "haan" did not need the AI (the only other call is the "sold" post caption, which asks for JSON)
+    expect(groq.calls.filter((c) => !c.json)).toHaveLength(2);
   });
 });

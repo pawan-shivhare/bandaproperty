@@ -113,9 +113,9 @@ export class EventBus {
       const claimed = await this.db
         .prepare(
           `UPDATE outbox SET status = 'running', attempts = attempts + 1, updated_at = ?
-           WHERE id = ? AND status IN ('pending','retry')`,
+           WHERE id = ? AND status IN ('pending','retry') AND next_attempt_at <= ?`,
         )
-        .bind(nowIso, row.id)
+        .bind(nowIso, row.id, nowIso) // a row another delivery just failed is not due again until its backoff ends
         .run();
       if (!claimed.meta.changes) continue; // someone else took it
 

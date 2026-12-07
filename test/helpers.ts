@@ -6,7 +6,7 @@ import type { InboundMessage, Outbound, WhatsAppPort } from '../src/services/mes
 
 export class FakeWhatsApp implements WhatsAppPort {
   sent: { to: string; msg: Outbound }[] = [];
-  templates: { to: string; name: string; params: string[] }[] = [];
+  templates: { to: string; name: string; params: string[]; buttons?: string[] }[] = [];
   read: string[] = [];
   files = new Map<string, { body: ArrayBuffer; mime: string }>();
   private n = 0;
@@ -15,8 +15,8 @@ export class FakeWhatsApp implements WhatsAppPort {
     this.sent.push({ to, msg });
     return { id: `wamid.out${++this.n}` };
   }
-  async sendTemplate(to: string, name: string, _language: string, params: string[]) {
-    this.templates.push({ to, name, params });
+  async sendTemplate(to: string, name: string, _language: string, params: string[], buttons?: string[]) {
+    this.templates.push({ to, name, params, ...(buttons?.length ? { buttons } : {}) });
     return { id: `wamid.tpl${++this.n}` };
   }
   async markRead(id: string) {

@@ -3,7 +3,7 @@
  * A model should pass ≥ 90% before it becomes the default in config/llm.json.
  */
 import { env } from 'cloudflare:test';
-import { afterAll, describe, it } from 'vitest';
+import { describe, it } from 'vitest';
 import { createApp } from '../src/app';
 import { parseInr } from '../src/core/format';
 import { llmConfig } from '../src/services/llm-gateway';
@@ -47,7 +47,8 @@ async function runCase(model: string, c: EvalCase): Promise<string[]> {
   const lead = await app.leads.open(phone);
   const problems: string[] = [];
 
-  if (!replies.length) problems.push('no reply');
+  if (state.data.pending.length) problems.push('model unavailable (rate limited or unreachable)');
+  else if (!replies.length) problems.push('no reply');
   if (replies.some((r) => r.includes('Rajaram ji jald hi aapko reply karenge'))) problems.push('fell back (model unavailable)');
   if (!/assistant|असिस्टेंट/i.test(replies[0] ?? '')) problems.push('first reply does not introduce the assistant');
   if (replies.some((r) => r.length > 700)) problems.push('reply too long');
@@ -85,17 +86,17 @@ for (const model of models) {
       it(c.name, async () => {
         const problems = await runCase(model, c);
         results.push({ model, case: c.name, pass: problems.length === 0, problems });
+        if (problems.length) throw new Error(problems.join('; '));
       });
     }
+    // The verdict: a model needs 90% to become a default in config/llm.json.
+    it('scorecard (needs ≥ 90%)', () => {
+      const rows = results.filter((r) => r.model === model);
+      const passed = rows.filter((r) => r.pass).length;
+      const pct = rows.length ? Math.round((100 * passed) / rows.length) : 0;
+      const failures = rows.filter((r) => !r.pass).map((r) => `  ✗ ${r.case}: ${r.problems.join('; ')}`);
+      const report = [`${model}: ${passed}/${rows.length} passed (${pct}%)`, ...failures].join('\n');
+      if (pct < 90) throw new Error(`\n${report}`);
+    });
   });
 }
-
-afterAll(() => {
-  console.log('\n=== Buyer agent eval ===');
-  for (const model of models) {
-    const rows = results.filter((r) => r.model === model);
-    const passed = rows.filter((r) => r.pass).length;
-    console.log(`\n${model}: ${passed}/${rows.length} passed (${rows.length ? Math.round((100 * passed) / rows.length) : 0}%)`);
-    for (const r of rows.filter((x) => !x.pass)) console.log(`  ✗ ${r.case}: ${r.problems.join('; ')}`);
-  }
-});

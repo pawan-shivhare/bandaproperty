@@ -52,7 +52,8 @@ export type Outbound =
 /** What messaging needs from a WhatsApp provider. The Cloud API adapter implements it; tests use a fake. */
 export interface WhatsAppPort extends MediaSource {
   send(to: string, msg: Outbound): Promise<{ id?: string }>;
-  sendTemplate(to: string, name: string, language: string, params: string[]): Promise<{ id?: string }>;
+  /** buttonPayloads fill the template's quick-reply buttons in order (so a tap comes back as our id). */
+  sendTemplate(to: string, name: string, language: string, params: string[], buttonPayloads?: string[]): Promise<{ id?: string }>;
   /** Blue ticks, plus the "typing…" indicator while the bot works on a reply. */
   markRead(messageId: string, typing?: boolean): Promise<void>;
 }
