@@ -56,7 +56,12 @@ export class FacebookPagePublisher implements Publisher {
     private token: string,
   ) {}
 
-  async publish({ caption, images }: PublishInput): Promise<PublishResult> {
+  async publish({ caption, images, video, title }: PublishInput): Promise<PublishResult> {
+    if (video) {
+      // Meta fetches the file itself from our public /media URL.
+      const r = await this.graph.post<{ id: string }>(`/${this.pageId}/videos`, this.token, { file_url: video, description: caption, ...(title ? { title } : {}) });
+      return { id: r.id, permalink: `https://www.facebook.com/${this.pageId}/videos/${r.id}` };
+    }
     if (!images.length) throw new Error('Facebook post needs at least one image');
     if (images.length === 1) {
       const r = await this.graph.post<{ id: string; post_id?: string }>(`/${this.pageId}/photos`, this.token, { url: images[0], message: caption, published: true });
@@ -87,9 +92,14 @@ export class InstagramPublisher implements Publisher {
     private sleep: (ms: number) => Promise<void> = (ms) => new Promise((ok) => setTimeout(ok, ms)),
   ) {}
 
-  async publish({ caption, images }: PublishInput): Promise<PublishResult> {
-    if (!images.length) throw new Error('Instagram post needs at least one image');
+  async publish({ caption, images, video }: PublishInput): Promise<PublishResult> {
     let creationId: string;
+    if (video) {
+      creationId = (await this.graph.post<{ id: string }>(`/${this.igUserId}/media`, this.token, { media_type: 'REELS', video_url: video, caption, share_to_feed: true })).id;
+      await this.waitUntilReady(creationId, 40, 5_000); // videos take a while to process
+      return this.finish(creationId);
+    }
+    if (!images.length) throw new Error('Instagram post needs at least one image');
     if (images.length === 1) {
       creationId = (await this.graph.post<{ id: string }>(`/${this.igUserId}/media`, this.token, { image_url: this.imageUrl(images[0]!), caption })).id;
     } else {
@@ -100,17 +110,21 @@ export class InstagramPublisher implements Publisher {
       creationId = (await this.graph.post<{ id: string }>(`/${this.igUserId}/media`, this.token, { media_type: 'CAROUSEL', children: children.join(','), caption })).id;
     }
     await this.waitUntilReady(creationId);
+    return this.finish(creationId);
+  }
+
+  private async finish(creationId: string): Promise<PublishResult> {
     const published = await this.graph.post<{ id: string }>(`/${this.igUserId}/media_publish`, this.token, { creation_id: creationId });
     const info = await this.graph.get<{ permalink?: string }>(`/${published.id}`, this.token, { fields: 'permalink' }).catch(() => ({}) as { permalink?: string });
     return { id: published.id, permalink: info.permalink };
   }
 
-  private async waitUntilReady(containerId: string): Promise<void> {
-    for (let i = 0; i < 10; i++) {
+  private async waitUntilReady(containerId: string, tries = 10, everyMs = 3_000): Promise<void> {
+    for (let i = 0; i < tries; i++) {
       const s = await this.graph.get<{ status_code?: string }>(`/${containerId}`, this.token, { fields: 'status_code' });
       if (s.status_code === 'FINISHED' || s.status_code === undefined) return;
       if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram container ${containerId} ${s.status_code}`);
-      await this.sleep(3_000);
+      await this.sleep(everyMs);
     }
     throw new Error(`Instagram container ${containerId} not ready in time`);
   }

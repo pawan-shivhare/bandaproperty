@@ -16,6 +16,7 @@ export interface EventMap {
   'lead.hot': { leadId: string; phone: string; reason: string };
   'approval.granted': { approvalId: string; kind: string; subjectId: string };
   'approval.rejected': { approvalId: string; kind: string; subjectId: string };
+  'short.requested': { shortId: string };
   'short.rendered': { shortId: string };
 }
 export type EventName = keyof EventMap;

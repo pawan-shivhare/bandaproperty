@@ -51,12 +51,47 @@ export interface TranscribeRequest {
   language?: string;
   /** Vocabulary hint: place names, "lakh", listing refs. */
   prompt?: string;
+  /** Also return word timings and the clip length (for video captions). */
+  timestamps?: boolean;
+}
+
+export interface Word {
+  word: string;
+  start: number;
+  end: number;
+}
+
+export interface Segment {
+  start: number;
+  end: number;
+  text: string;
 }
 
 export interface TranscribeResult {
   text: string;
   provider: string;
   model: string;
+  words?: Word[];
+  segments?: Segment[];
+  /** Seconds. */
+  duration?: number;
+}
+
+export interface ProviderTranscribeInput {
+  model: string;
+  audio: ArrayBuffer;
+  mime: string;
+  language?: string;
+  prompt?: string;
+  timeoutMs?: number;
+  timestamps?: boolean;
+}
+
+export interface ProviderTranscribeOutput {
+  text: string;
+  words?: Word[];
+  segments?: Segment[];
+  duration?: number;
 }
 
 // ── What a provider adapter implements ────────────────────────────────────────
@@ -84,7 +119,7 @@ export interface ChatProvider {
 }
 
 export interface TranscribeProvider {
-  transcribe(input: { model: string; audio: ArrayBuffer; mime: string; language?: string; prompt?: string; timeoutMs?: number }): Promise<{ text: string }>;
+  transcribe(input: ProviderTranscribeInput): Promise<ProviderTranscribeOutput>;
 }
 
 export type Provider = Partial<ChatProvider & TranscribeProvider>;

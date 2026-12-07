@@ -44,5 +44,14 @@
     "matchTemplate": "new_listing_match",
     "templateLanguage": "en",
     "approvalTemplate": "approval_request"
+  },
+  "shorts": {
+    "autoOnNewListing": true,
+    "minSeconds": 8,
+    "maxSeconds": 45,
+    "maxSourceMb": 24,
+    "renderTimeoutMinutes": 45,
+    "maxRenderAttempts": 2,
+    "youtubePrivacy": "public"
   }
 }

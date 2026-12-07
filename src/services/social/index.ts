@@ -10,13 +10,14 @@
  */
 import { z } from 'zod';
 import { caps } from '../../core/config';
+import { stripMoney } from '../../core/format';
 import { newId } from '../../core/ids';
 import { refTag, waChatLink } from '../../core/refcode';
 import type { ApprovalsService } from '../approvals';
 import { chips, priceText, type Listing, type ListingsService } from '../listings';
 import type { LlmGateway } from '../llm-gateway';
 import type { MediaService } from '../media';
-import { PLATFORMS, type Platform, type PostKind, type PostStatus, type Publisher, type SocialPost } from './types';
+import { PHOTO_PLATFORMS, PLATFORMS, type Platform, type PostKind, type PostStatus, type Publisher, type SocialPost } from './types';
 
 export * from './types';
 
@@ -60,7 +61,7 @@ export class SocialService {
     const at = this.d.now().toISOString();
     const scheduledAt = this.nextSlot(this.d.now()).toISOString();
 
-    for (const platform of PLATFORMS) {
+    for (const platform of PHOTO_PLATFORMS) {
       const caption = composeCaption(listing, copy, platform, kind, this.d.businessNumber, this.d.media.absolute(`/p/${listing.slug}`));
       const status: PostStatus = images.length === 0 ? 'skipped' : needsApproval ? 'awaiting_approval' : 'scheduled';
       await this.d.db
@@ -80,6 +81,32 @@ export class SocialService {
         summary: `${ref} ka post Facebook + Instagram par`,
         preview: { kind: 'image', url: images[0]!, caption: fb?.caption.slice(0, 1000) },
       });
+    }
+    return batchId;
+  }
+
+  /**
+   * Schedules an approved short (vertical video) on every platform. The shorts service already asked
+   * the owner, so nothing here needs another approval. Idempotent per short.
+   */
+  async planShort(input: { ref: string; shortId: string; videoUrl: string; title: string; hook: string; body: string; hashtags: string[] }): Promise<string | null> {
+    const listing = await this.d.listings.get(input.ref);
+    if (!listing) return null;
+    const batchId = `sb_short_${input.shortId}`;
+    if ((await this.batch(batchId)).length) return batchId;
+    const at = this.d.now().toISOString();
+    const scheduledAt = this.nextSlot(this.d.now()).toISOString();
+    const copy: Copy = { hook: stripMoney(input.hook) || input.title, body: stripMoney(input.body), hashtags: input.hashtags };
+    for (const platform of PLATFORMS) {
+      let caption = composeCaption(listing, copy, platform, listing.status === 'sold' ? 'sold' : 'new_listing', this.d.businessNumber, this.d.media.absolute(`/p/${listing.slug}`));
+      if (platform === 'youtube') caption = `${caption} #Shorts`;
+      await this.d.db
+        .prepare(
+          `INSERT INTO social_posts (id, batch_id, listing_ref, platform, kind, caption, media, status, error, scheduled_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'short', ?, ?, 'scheduled', NULL, ?, ?, ?)`,
+        )
+        .bind(newId('sp'), batchId, input.ref, platform, caption, JSON.stringify([input.videoUrl]), scheduledAt, at, at)
+        .run();
     }
     return batchId;
   }
@@ -137,7 +164,11 @@ export class SocialService {
         continue;
       }
       try {
-        const r = await publisher.publish({ caption: post.caption, images: post.media });
+        const r = await publisher.publish(
+          post.kind === 'short'
+            ? { caption: post.caption, images: [], video: post.media[0], title: shortTitle(post.caption) }
+            : { caption: post.caption, images: post.media },
+        );
         await this.update(post.id, { status: 'published', external_id: r.id, permalink: r.permalink ?? null, published_at: now.toISOString(), error: null });
         out.published++;
       } catch (err) {
@@ -253,14 +284,23 @@ export function composeCaption(listing: Listing, copy: Copy, platform: Platform,
   const top = chips(listing).slice(0, 3);
   if (top.length) facts.push(`✅ ${top.join(' · ')}`);
 
-  const message = kind === 'sold' ? `Namaste, mujhe aisi property chahiye ${refTag(platform === 'facebook' ? 'fb' : 'ig')}` : `Namaste, mujhe ${listing.ref} ke baare mein jaankari chahiye ${refTag(platform === 'facebook' ? 'fb' : 'ig', listing.ref)}`;
+  const channel = platform === 'facebook' ? 'fb' : platform === 'youtube' ? 'yt' : 'ig';
+  const message = kind === 'sold' ? `Namaste, mujhe aisi property chahiye ${refTag(channel)}` : `Namaste, mujhe ${listing.ref} ke baare mein jaankari chahiye ${refTag(channel, listing.ref)}`;
   const number = `+${businessNumber.replace(/\D/g, '')}`;
+  // Facebook and YouTube make links clickable; Instagram captions do not.
   const cta =
-    platform === 'facebook'
+    platform !== 'instagram'
       ? `📲 WhatsApp karein: ${waChatLink(businessNumber, message)}${kind === 'sold' ? '' : `\n🔗 ${pageUrl}`}`
       : `📲 WhatsApp: ${number}${kind === 'sold' ? '' : ` (message mein "${listing.ref}" likhein)`}`;
 
   return [copy.hook, '', ...facts, '', copy.body, '', cta, '', tags.join(' ')].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** YouTube titles: the caption's first line, no hashtags or links, at most 100 characters. */
+export function shortTitle(caption: string): string {
+  const first = caption.split('\n').find((l) => l.trim()) ?? 'Banda Property';
+  const clean = first.replace(/https?:\S+/g, '').replace(/#\S+/g, '').replace(/\s+/g, ' ').trim();
+  return `${[...clean].slice(0, 90).join('')} #Shorts`.trim();
 }
 
 function fallbackCopy(listing: Listing, kind: PostKind): Copy {
@@ -273,14 +313,6 @@ function fallbackCopy(listing: Listing, kind: PostKind): Copy {
   return { hook, body, hashtags: [] };
 }
 
-/** Removes any line that states money, so prices only ever come from the database. */
-function stripMoney(text: string): string {
-  return text
-    .split('\n')
-    .filter((line) => !/₹|\brs\.?\s?\d|\b\d[\d,.]*\s*(lakh|lac|crore|cr|k)\b|rupaye|rupees/i.test(line))
-    .join('\n')
-    .trim();
-}
 
 function startOfIstDay(d: Date): Date {
   const ist = new Date(d.getTime() + IST_OFFSET_MS);

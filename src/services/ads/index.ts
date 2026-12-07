@@ -10,7 +10,7 @@
  */
 import { z } from 'zod';
 import { caps } from '../../core/config';
-import { formatInr } from '../../core/format';
+import { formatInr, stripMoney } from '../../core/format';
 import { newId } from '../../core/ids';
 import type { ApprovalsService } from '../approvals';
 import type { LeadsService } from '../leads';
@@ -260,13 +260,6 @@ export class AdsService {
   }
 }
 
-function stripMoney(text: string): string {
-  return text
-    .split('\n')
-    .filter((line) => !/₹|\brs\.?\s?\d|\b\d[\d,.]*\s*(lakh|lac|crore|cr|k)\b|rupaye|rupees/i.test(line))
-    .join('\n')
-    .trim();
-}
 
 interface Row {
   id: string;

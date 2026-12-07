@@ -2,7 +2,7 @@
  * One adapter for every OpenAI-compatible API (Groq, NVIDIA, and later any other).
  * Plain fetch, no SDK.
  */
-import { ProviderError, type ChatMessage, type ChatProvider, type ProviderChatInput, type ProviderChatOutput, type TranscribeProvider } from '../types';
+import { ProviderError, type ChatMessage, type ChatProvider, type ProviderChatInput, type ProviderChatOutput, type ProviderTranscribeInput, type ProviderTranscribeOutput, type TranscribeProvider } from '../types';
 
 export interface OpenAICompatibleOptions {
   name: string;
@@ -59,18 +59,34 @@ export class OpenAICompatibleProvider implements ChatProvider, TranscribeProvide
     };
   }
 
-  async transcribe(input: { model: string; audio: ArrayBuffer; mime: string; language?: string; prompt?: string; timeoutMs?: number }): Promise<{ text: string }> {
+  async transcribe(input: ProviderTranscribeInput): Promise<ProviderTranscribeOutput> {
     const form = new FormData();
-    const ext = input.mime.includes('ogg') ? 'ogg' : input.mime.includes('mpeg') ? 'mp3' : input.mime.includes('mp4') ? 'm4a' : 'wav';
-    form.append('file', new Blob([input.audio], { type: input.mime.split(';')[0] }), `voice.${ext}`);
+    const type = input.mime.split(';')[0]!;
+    const ext = type.startsWith('video/') ? 'mp4' : type.includes('ogg') ? 'ogg' : type.includes('mpeg') ? 'mp3' : type.includes('mp4') ? 'm4a' : 'wav';
+    form.append('file', new Blob([input.audio], { type }), `${type.startsWith('video/') ? 'clip' : 'voice'}.${ext}`);
     form.append('model', input.model);
-    form.append('response_format', 'json');
+    form.append('response_format', input.timestamps ? 'verbose_json' : 'json');
+    if (input.timestamps) {
+      form.append('timestamp_granularities[]', 'word');
+      form.append('timestamp_granularities[]', 'segment');
+    }
     form.append('temperature', '0');
     if (input.language) form.append('language', input.language);
     if (input.prompt) form.append('prompt', input.prompt);
     const res = await this.post('/audio/transcriptions', form, {}, input.timeoutMs);
-    const data = (await res.json()) as { text?: string };
-    return { text: (data.text ?? '').trim() };
+    const data = (await res.json()) as {
+      text?: string;
+      duration?: number;
+      words?: { word: string; start: number; end: number }[];
+      segments?: { start: number; end: number; text: string }[];
+    };
+    const out: ProviderTranscribeOutput = { text: (data.text ?? '').trim() };
+    if (input.timestamps) {
+      out.words = (data.words ?? []).map((w) => ({ word: w.word.trim(), start: w.start, end: w.end })).filter((w) => w.word);
+      out.segments = (data.segments ?? []).map((s) => ({ start: s.start, end: s.end, text: s.text.trim() }));
+      if (typeof data.duration === 'number') out.duration = data.duration;
+    }
+    return out;
   }
 
   private async post(path: string, body: BodyInit, headers: Record<string, string>, timeoutMs?: number): Promise<Response> {

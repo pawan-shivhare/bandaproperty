@@ -39,7 +39,7 @@ export async function runCron(app: App, cron: string): Promise<void> {
       ['ads.guard', () => app.ads.guard()],
     );
   }
-  jobs.push(['events', () => app.bus.deliver()], ['social.publish', () => app.social.publishDue()]);
+  jobs.push(['events', () => app.bus.deliver()], ['social.publish', () => app.social.publishDue()], ['shorts.watchdog', () => app.shorts.watchdog()]);
   for (const [name, job] of jobs) {
     try {
       await job();

@@ -150,11 +150,13 @@ export class LlmGateway {
           mime: req.mime,
           language: req.language,
           prompt: req.prompt,
+          timestamps: req.timestamps,
           timeoutMs: this.config.providers[entry.provider]?.timeoutMs,
         });
         if (!out.text) throw new BadOutputError('empty transcript');
+        if (req.timestamps && !out.words?.length) throw new BadOutputError('no word timestamps');
         this.log(task, entry, started, { ok: true });
-        return { text: out.text, provider: entry.provider, model: entry.model };
+        return { ...out, provider: entry.provider, model: entry.model };
       } catch (err) {
         errors.push(`${entry.id}: ${errMessage(err)}`);
         this.log(task, entry, started, { ok: false, error: err });

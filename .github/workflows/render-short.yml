@@ -1,0 +1,34 @@
+# Renders a Short/Reel with ffmpeg when the Worker asks (repository_dispatch "render-short").
+# The Worker sends only the job URL and a short-lived token for that one job; the token is read
+# from the event file and masked, never printed. No repository secrets are needed.
+# Note: GitHub runs repository_dispatch workflows from the default branch only.
+name: Render short
+
+on:
+  repository_dispatch:
+    types: [render-short]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-short-${{ github.event.client_payload.id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/shorts
+          persist-credentials: false
+
+      - name: Install ffmpeg and Hindi fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-noto-core
+
+      - name: Render and upload
+        run: node scripts/shorts/render.mjs

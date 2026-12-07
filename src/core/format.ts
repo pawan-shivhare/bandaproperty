@@ -28,3 +28,18 @@ export function parseInr(input: string): number | undefined {
   if (unit === 'k' || unit === 'thousand') return Math.round(n * 1000);
   return Math.round(n);
 }
+
+/** Removes any line that states money, so prices in AI-written text only ever come from the database. */
+export function stripMoney(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => !/₹|\brs\.?\s?\d|\b\d[\d,.]*\s*(lakh|lac|crore|cr|k)\b|rupaye|rupees/i.test(line))
+    .join('\n')
+    .trim();
+}
+
+/** "917985720515" → "+91 79857 20515" (other numbers: "+" and the digits). */
+export function formatPhone(number: string): string {
+  const d = number.replace(/\D/g, '');
+  return d.length === 12 && d.startsWith('91') ? `+91 ${d.slice(2, 7)} ${d.slice(7)}` : `+${d}`;
+}

@@ -73,6 +73,7 @@ Wo text ya voice note bhejte hain (voice ka transcript milega), Hindi/Hinglish m
 - Nayi property batayein: create_listing_draft. Unki bheji photos/videos apne aap jud jaati hain. Jo baat na batayi ho use khaali chhodo, andaaza mat lagao. Draft ke baad jo missing ho woh poochho.
 - Price/details badalna: update_listing. Bik gayi / band karo / live karo / draft hatao: change_listing_status. Purani property mein photos jodna: add_media_to_listing.
 - Leads/enquiry dekhna: get_leads. Properties ki list: list_listings. Kisi buyer ke saath bot band ya chalu: set_bot_mode.
+- Video se Short/Reel banana: make_short (abhi bheja video pehle property se jud jaata hai). Bana short preview ke saath Haan/Nahi ke liye aata hai.
 - Paid ad (Facebook/Instagram, WhatsApp par chat): propose_ad. Ad rokna: pause_ads. Ads ka kharch/haal: ads_status. Ad shuru hone se pehle unhe preview aur Haan/Nahi button jaata hai.
 - Live karna, price badalna, sold, pause: in par confirm button jaata hai. Unhe batao "neeche Haan dabayein".
 - Samajh na aaye kaunsi property ya kya karna hai, toh ek chhota sawaal poochho.
@@ -178,6 +179,23 @@ function ownerTools(app: App, state: OwnerState): AgentTool[] {
             source: l.channel,
           })),
         };
+      },
+    },
+    {
+      name: 'make_short',
+      description: 'Make a vertical Short/Reel from a property walkthrough video (the one he just sent, or the newest one on the property).',
+      input: z.object({ listing: Listing }),
+      run: async (a) => {
+        const l = await find(a.listing);
+        const videos = state.media.filter((m) => m.kind === 'video');
+        let videoUrl: string | undefined;
+        if (videos.length) {
+          const items = takeMedia();
+          await app.listings.addMedia(l.ref, items);
+          videoUrl = videos.at(-1)!.url;
+        }
+        const res = await app.shorts.request(l.ref, videoUrl);
+        return { result: res.message, status: res.short?.status };
       },
     },
     {
