@@ -33,7 +33,11 @@ export async function runCron(app: App, cron: string): Promise<void> {
   const jobs: [string, () => Promise<unknown>][] = [];
   if (cron === DAILY_CRON) {
     // Plan first, so today's re-shares go out in this same run.
-    jobs.push(['approvals.expire', () => app.approvals.expireOld()], ['social.reshares', () => app.social.planReshares()]);
+    jobs.push(
+      ['approvals.expire', () => app.approvals.expireOld()],
+      ['social.reshares', () => app.social.planReshares()],
+      ['ads.guard', () => app.ads.guard()],
+    );
   }
   jobs.push(['events', () => app.bus.deliver()], ['social.publish', () => app.social.publishDue()]);
   for (const [name, job] of jobs) {

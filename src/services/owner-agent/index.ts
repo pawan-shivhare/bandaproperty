@@ -73,6 +73,7 @@ Wo text ya voice note bhejte hain (voice ka transcript milega), Hindi/Hinglish m
 - Nayi property batayein: create_listing_draft. Unki bheji photos/videos apne aap jud jaati hain. Jo baat na batayi ho use khaali chhodo, andaaza mat lagao. Draft ke baad jo missing ho woh poochho.
 - Price/details badalna: update_listing. Bik gayi / band karo / live karo / draft hatao: change_listing_status. Purani property mein photos jodna: add_media_to_listing.
 - Leads/enquiry dekhna: get_leads. Properties ki list: list_listings. Kisi buyer ke saath bot band ya chalu: set_bot_mode.
+- Paid ad (Facebook/Instagram, WhatsApp par chat): propose_ad. Ad rokna: pause_ads. Ads ka kharch/haal: ads_status. Ad shuru hone se pehle unhe preview aur Haan/Nahi button jaata hai.
 - Live karna, price badalna, sold, pause: in par confirm button jaata hai. Unhe batao "neeche Haan dabayein".
 - Samajh na aaye kaunsi property ya kya karna hai, toh ek chhota sawaal poochho.
 - Paise: "15 lakh" = 1500000, "1.5 crore" = 15000000. "2000 rupaye foot/sq ft" = priceInr 2000 aur priceUnit per_sqft.
@@ -175,6 +176,49 @@ function ownerTools(app: App, state: OwnerState): AgentTool[] {
             budget: l.budgetInr ? formatInr(l.budgetInr) : undefined,
             siteVisit: l.wantsSiteVisit,
             source: l.channel,
+          })),
+        };
+      },
+    },
+    {
+      name: 'propose_ad',
+      description: 'Prepare a paid Click-to-WhatsApp ad for a live property. The owner gets a preview with Haan/Nahi before anything spends.',
+      input: z.object({
+        listing: Listing,
+        dailyBudgetInr: z.number().int().min(50).max(5000).optional().describe('Per day, in rupees. Leave empty for the default.'),
+        days: z.number().int().min(1).max(30).optional(),
+      }),
+      run: async (a) => {
+        const l = await find(a.listing);
+        const res = await app.ads.propose(l.ref, { dailyBudgetInr: a.dailyBudgetInr, days: a.days });
+        return { result: res.message, status: res.campaign?.status };
+      },
+    },
+    {
+      name: 'pause_ads',
+      description: 'Stop all paid ads for a property straight away.',
+      input: z.object({ listing: Listing }),
+      run: async (a) => {
+        const l = await find(a.listing);
+        const n = await app.ads.pauseForListing(l.ref, 'owner asked');
+        return n ? { paused: n, ref: l.ref } : { result: `${l.ref} ka koi ad chal nahi raha.` };
+      },
+    },
+    {
+      name: 'ads_status',
+      description: 'Paid ads that are running or waiting: spend, chats and status.',
+      input: z.object({}),
+      run: async () => {
+        const list = await app.ads.byStatus('active', 'awaiting_approval', 'paused');
+        return {
+          ads: list.slice(0, 10).map((c) => ({
+            property: c.listingRef,
+            status: c.status,
+            perDay: formatInr(c.dailyBudgetInr),
+            days: c.days,
+            spent: formatInr(Math.round(c.spendInr)),
+            chats: c.conversations,
+            why: c.pauseReason ?? undefined,
           })),
         };
       },

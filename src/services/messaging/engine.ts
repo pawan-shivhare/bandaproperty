@@ -125,7 +125,7 @@ export class ConversationEngine {
     }
     if (meta.mode === 'human') await this.updateMeta(phone, (m) => ((m.mode = 'bot'), (m.humanUntil = undefined)));
 
-    const lead = await app.leads.open(phone, this.origin(batch));
+    const lead = await app.leads.open(phone, await this.origin(batch));
     const out = await runBuyerTurn(app, {
       phone,
       profileName: meta.profileName,
@@ -144,15 +144,19 @@ export class ConversationEngine {
     await this.reply(phone, userText, messages);
   }
 
-  /** Where the lead came from: a ref tag in the first message, or a Click-to-WhatsApp ad referral. */
-  private origin(batch: InboundMessage[]): { channel?: Channel; listingRef?: string; adId?: string; ctwaClid?: string } {
+  /**
+   * Where the lead came from: a ref tag in the first message, or a Click-to-WhatsApp ad referral
+   * (our own ads map back to their listing).
+   */
+  private async origin(batch: InboundMessage[]): Promise<{ channel?: Channel; listingRef?: string; adId?: string; ctwaClid?: string }> {
     const tag = parseRefTag(batch.find((m) => m.text)?.text ?? '');
     const referral = batch.find((m) => m.referral)?.referral;
     if (!referral) return { channel: tag.channel, listingRef: tag.listingRef };
     const viaInstagram = referral.sourceUrl?.includes('instagram.com');
+    const fromAd = referral.sourceType === 'ad' && referral.sourceId ? await this.app.ads.listingForAd(referral.sourceId) : null;
     return {
       channel: referral.sourceType === 'ad' ? 'ad' : viaInstagram ? 'ig' : 'fb',
-      listingRef: tag.listingRef,
+      listingRef: tag.listingRef ?? fromAd ?? undefined,
       adId: referral.sourceId,
       ctwaClid: referral.ctwaClid,
     };

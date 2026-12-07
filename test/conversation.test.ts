@@ -156,7 +156,10 @@ describe('owner conversation', () => {
     const tap = await send(OWNER, { type: 'button', buttonId: confirm.buttons[0]!.id, text: 'Haan ✅' });
     expect(tap.runAt).toBeDefined();
     expect((await app.listings.get(draft.ref))!.status).toBe('live');
-    expect(wa.textsTo(OWNER).at(-1)).toContain(`✅ ${draft.ref} live ho gaya`);
+    const texts = wa.textsTo(OWNER);
+    expect(texts.some((t) => t.includes(`✅ ${draft.ref} live ho gaya`))).toBe(true);
+    // Going live also proposes a paid ad, which waits for its own Haan/Nahi (paid pipeline, test mode here).
+    expect(texts.at(-1)).toContain(`📣 ${draft.ref} Atarra Road Plot ka WhatsApp ad`);
     expect(state.data.meta!.pendingActions).toEqual([]);
   });
 

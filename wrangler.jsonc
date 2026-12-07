@@ -80,8 +80,6 @@
         "WA_VERIFY_TOKEN": "test-verify-token",
         "WA_ACCESS_TOKEN": "test-access-token",
         "WA_PHONE_NUMBER_ID": "1234567890",
-        "GROQ_API_KEY": "test-groq",
-        "NVIDIA_API_KEY": "test-nvidia",
         "INTERNAL_TOKEN_SECRET": "test-internal-secret"
       }
     }

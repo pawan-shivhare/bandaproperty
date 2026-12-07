@@ -2,8 +2,10 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { chips, ListingError, priceText } from '../src/services/listings';
+import { FakeWhatsApp } from './helpers';
 
-const app = () => createApp(env);
+// A fake WhatsApp keeps these tests off the network (publishing asks the owner to approve an ad).
+const app = () => createApp(env, { wa: new FakeWhatsApp() });
 
 describe('listings', () => {
   it('has the two seeded listings live', async () => {

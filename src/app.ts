@@ -5,8 +5,10 @@
 import { isDryRun, ownerNumbers, type Env } from './core/env';
 import { EventBus } from './core/events';
 import { Router } from './core/http';
+import { MetaAdsClient } from './integrations/meta-ads';
 import { FacebookPagePublisher, InstagramPublisher, MetaGraph } from './integrations/meta-graph';
 import { WhatsAppCloudClient } from './integrations/whatsapp-cloud';
+import { AdsService, type AdsPort } from './services/ads';
 import { ApprovalsService } from './services/approvals';
 import { KnowledgeService } from './services/knowledge';
 import { LeadsService } from './services/leads';
@@ -31,6 +33,8 @@ export interface AppOptions {
   llmConfig?: LlmConfig;
   conversations?: ConversationsPort;
   publishers?: Partial<Record<Platform, Publisher>>;
+  /** Ad platform (null = not configured). */
+  adsPort?: AdsPort | null;
   /** Overrides DRY_RUN (tests of the real publishing path). */
   dryRun?: boolean;
 }
@@ -51,6 +55,7 @@ export interface App {
   conversations: ConversationsPort;
   approvals: ApprovalsService;
   social: SocialService;
+  ads: AdsService;
 }
 
 export interface RouteCtx {
@@ -93,7 +98,20 @@ export function createApp(env: Env, opts: AppOptions = {}): App {
     now,
   });
 
-  const app: App = { env, now, defer, bus, listings, media, site, llm, leads, knowledge, wa, messaging, conversations, approvals, social };
+  const ads = new AdsService({
+    db: env.DB,
+    llm,
+    listings,
+    media,
+    approvals,
+    leads,
+    messaging,
+    port: opts.adsPort !== undefined ? opts.adsPort : buildAdsPort(env),
+    dryRun: opts.dryRun ?? isDryRun(env),
+    now,
+  });
+
+  const app: App = { env, now, defer, bus, listings, media, site, llm, leads, knowledge, wa, messaging, conversations, approvals, social, ads };
   bus.attach(app);
   wireEvents(bus);
   return app;
@@ -117,6 +135,26 @@ function wireEvents(bus: EventBus): void {
   });
   bus.on('approval.granted', 'social.approved', async (p, app) => (p.kind === 'social_post' ? app.social.onApproval(p.subjectId, true) : undefined));
   bus.on('approval.rejected', 'social.rejected', async (p, app) => (p.kind === 'social_post' ? app.social.onApproval(p.subjectId, false) : undefined));
+
+  // Paid ads pipeline (separate from organic)
+  bus.on('listing.published', 'ads.propose-new', async ({ ref }, app) => {
+    if (caps.ads.autoPropose) await app.ads.propose(ref);
+  });
+  bus.on('listing.sold', 'ads.pause-sold', async ({ ref }, app) => void (await app.ads.pauseForListing(ref, 'sold')));
+  bus.on('listing.paused', 'ads.pause-paused', async ({ ref }, app) => void (await app.ads.pauseForListing(ref, 'listing paused')));
+  bus.on('approval.granted', 'ads.approved', async (p, app) => (p.kind === 'ad_campaign' ? app.ads.onApproval(p.subjectId, true) : undefined));
+  bus.on('approval.rejected', 'ads.rejected', async (p, app) => (p.kind === 'ad_campaign' ? app.ads.onApproval(p.subjectId, false) : undefined));
+}
+
+/** Meta Click-to-WhatsApp ads, when the ad account secrets are set. */
+function buildAdsPort(env: Env): AdsPort | null {
+  if (!env.META_AD_ACCOUNT_ID || !env.META_ADS_TOKEN || !env.META_PAGE_ID) return null;
+  return new MetaAdsClient(new MetaGraph(env.GRAPH_API_VERSION), {
+    adAccountId: env.META_AD_ACCOUNT_ID,
+    token: env.META_ADS_TOKEN,
+    pageId: env.META_PAGE_ID,
+    whatsappNumber: env.BUSINESS_WHATSAPP,
+  });
 }
 
 /** Facebook and Instagram publishers, when their secrets are set. */

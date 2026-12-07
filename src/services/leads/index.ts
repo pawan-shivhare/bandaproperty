@@ -104,6 +104,11 @@ export class LeadsService {
     return this.store.list({ since, statuses: filter.statuses, limit: filter.limit });
   }
 
+  /** Leads that came from one Click-to-WhatsApp ad, and how many were handed off. */
+  countByAd(adId: string): Promise<{ total: number; hot: number }> {
+    return this.store.countByAd(adId);
+  }
+
   /** Multi-line summary for the owner alert and for the agent's context. */
   async describe(lead: Lead): Promise<string> {
     const listing = lead.listingRef ? await this.listings.get(lead.listingRef) : null;

@@ -1,10 +1,23 @@
 {
   "ads": {
+    "autoPropose": true,
     "dailyBudgetInr": 300,
+    "defaultDays": 7,
     "maxCostPerLeadInr": 150,
+    "center": {
+      "lat": 25.4796,
+      "lng": 80.3355,
+      "label": "Banda"
+    },
     "radiusKm": 30,
     "ageMin": 24,
-    "ageMax": 65
+    "ageMax": 65,
+    "specialAdCategories": [
+      "HOUSING"
+    ],
+    "specialAdCategoryCountries": [
+      "IN"
+    ]
   },
   "social": {
     "requireApproval": false,

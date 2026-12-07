@@ -133,6 +133,14 @@ export class LeadsStore {
     await this.db.prepare(`UPDATE leads SET ${sets.join(', ')} WHERE id = ?`).bind(...values).run();
   }
 
+  async countByAd(adId: string): Promise<{ total: number; hot: number }> {
+    const row = await this.db
+      .prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN handed_off_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS hot FROM leads WHERE ad_id = ?`)
+      .bind(adId)
+      .first<{ total: number; hot: number }>();
+    return { total: row?.total ?? 0, hot: row?.hot ?? 0 };
+  }
+
   async list(filter: { since?: string; statuses?: LeadStatus[]; limit?: number }): Promise<Lead[]> {
     const where: string[] = [];
     const values: unknown[] = [];
