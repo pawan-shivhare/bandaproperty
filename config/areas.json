@@ -1,0 +1,12 @@
+{
+  "areas": [
+    { "slug": "banda", "name": "Banda City", "aliases": ["banda", "medical line", "indira nagar", "nawab tank", "civil lines"] },
+    { "slug": "atarra", "name": "Atarra", "aliases": ["atarra", "attara"] },
+    { "slug": "naraini", "name": "Naraini", "aliases": ["naraini", "narayni"] },
+    { "slug": "baberu", "name": "Baberu", "aliases": ["baberu"] },
+    { "slug": "tindwari", "name": "Tindwari", "aliases": ["tindwari"] },
+    { "slug": "karwi", "name": "Karwi", "aliases": ["karwi"] },
+    { "slug": "chitrakoot", "name": "Chitrakoot", "aliases": ["chitrakoot"] },
+    { "slug": "mataundh", "name": "Mataundh", "aliases": ["mataundh"] }
+  ]
+}

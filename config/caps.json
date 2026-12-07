@@ -1,0 +1,21 @@
+{
+  "ads": {
+    "dailyBudgetInr": 300,
+    "maxCostPerLeadInr": 150,
+    "radiusKm": 30,
+    "ageMin": 24,
+    "ageMax": 65
+  },
+  "social": {
+    "requireApproval": false,
+    "reshareEveryDays": 10,
+    "maxPostsPerDay": 3
+  },
+  "whatsapp": {
+    "monthlyTemplateCap": 300,
+    "ownerAlertTemplate": "owner_alert",
+    "followupTemplate": "lead_followup",
+    "matchTemplate": "new_listing_match",
+    "templateLanguage": "en"
+  }
+}

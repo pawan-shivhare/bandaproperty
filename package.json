@@ -1,0 +1,30 @@
+{
+  "name": "bandaproperty",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Banda Property: website, WhatsApp agents, listings and marketing automation on one Cloudflare Worker",
+  "scripts": {
+    "knowledge": "node scripts/build-knowledge.mjs",
+    "predev": "npm run knowledge",
+    "dev": "wrangler dev --env dev",
+    "pretypecheck": "npm run knowledge",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run knowledge",
+    "test": "vitest run",
+    "predeploy:dev": "npm run knowledge",
+    "deploy:dev": "wrangler deploy --env dev",
+    "db:migrate:dev": "wrangler d1 migrations apply bandaproperty-dev --env dev --remote",
+    "db:migrate:local": "wrangler d1 migrations apply bandaproperty-dev --env dev --local"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "@cloudflare/workers-types": "^5.20261205.1",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
+}

@@ -1,14 +1,89 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // ─────────────────────────────────────────────────────────────────────────
+  // PRODUCTION (top level). Not deployed from the `dev` branch.
+  // The placeholder IDs below are deliberate: any accidental production build
+  // of this branch fails instead of going live. Fill them in only at the
+  // production cutover, which is a separate, explicit decision.
+  // ─────────────────────────────────────────────────────────────────────────
   "name": "bandaproperty",
+  "main": "src/index.ts",
   "compatibility_date": "2026-04-05",
-  "observability": {
-    "enabled": true
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "assets": { "directory": "public", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bandaproperty", "database_id": "REPLACE_AT_PRODUCTION_CUTOVER", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "bandaproperty-media" }],
+  "durable_objects": { "bindings": [{ "name": "CONVERSATIONS", "class_name": "ConversationDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConversationDO"] }],
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["*/10 * * * *", "30 3 * * *"] },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "SITE_URL": "https://bandaproperty.in",
+    "BUSINESS_WHATSAPP": "917985720515",
+    "OWNER_NUMBERS": "",
+    "DRY_RUN": "true",
+    "GRAPH_API_VERSION": "v23.0"
   },
-  "assets": {
-    "directory": "."
-  },
-  "compatibility_flags": [
-    "nodejs_compat"
-  ]
+
+  "env": {
+    // ───────────────────────────────────────────────────────────────────────
+    // DEV: separate Worker, database, bucket and WhatsApp test number.
+    // Deploy only with:  npm run deploy:dev   (wrangler deploy --env dev)
+    // ───────────────────────────────────────────────────────────────────────
+    "dev": {
+      "name": "bandaproperty-dev",
+      "workers_dev": true,
+      "d1_databases": [
+        { "binding": "DB", "database_name": "bandaproperty-dev", "database_id": "REPLACE_WITH_DEV_D1_ID", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "bandaproperty-media-dev" }],
+      "durable_objects": { "bindings": [{ "name": "CONVERSATIONS", "class_name": "ConversationDO" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConversationDO"] }],
+      "ai": { "binding": "AI" },
+      "triggers": { "crons": ["*/10 * * * *", "30 3 * * *"] },
+      "vars": {
+        "ENVIRONMENT": "dev",
+        // Replace with the dev worker URL after the first `npm run deploy:dev`.
+        "SITE_URL": "https://bandaproperty-dev.workers.dev",
+        // Meta's WhatsApp *test* number for dev, never the real business number.
+        "BUSINESS_WHATSAPP": "REPLACE_WITH_META_TEST_NUMBER",
+        // Comma-separated numbers (with country code, no +) allowed to run owner commands.
+        // Must NOT be the business number itself.
+        "OWNER_NUMBERS": "",
+        // Social, ads and YouTube are generated and logged, never published.
+        "DRY_RUN": "true",
+        "GRAPH_API_VERSION": "v23.0"
+      }
+    },
+
+    // TEST: used only by Vitest (local Miniflare, nothing remote).
+    "test": {
+      "name": "bandaproperty-test",
+      "d1_databases": [
+        { "binding": "DB", "database_name": "bandaproperty-test", "database_id": "local-test", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "bandaproperty-media-test" }],
+      "durable_objects": { "bindings": [{ "name": "CONVERSATIONS", "class_name": "ConversationDO" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConversationDO"] }],
+      "vars": {
+        "ENVIRONMENT": "test",
+        "SITE_URL": "https://test.bandaproperty.local",
+        "BUSINESS_WHATSAPP": "910000000000",
+        "OWNER_NUMBERS": "919999999999",
+        "DRY_RUN": "true",
+        "GRAPH_API_VERSION": "v23.0",
+        "WA_APP_SECRET": "test-app-secret",
+        "WA_VERIFY_TOKEN": "test-verify-token",
+        "WA_ACCESS_TOKEN": "test-access-token",
+        "WA_PHONE_NUMBER_ID": "1234567890",
+        "GROQ_API_KEY": "test-groq",
+        "NVIDIA_API_KEY": "test-nvidia",
+        "INTERNAL_TOKEN_SECRET": "test-internal-secret"
+      }
+    }
+  }
 }

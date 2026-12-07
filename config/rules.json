@@ -1,0 +1,15 @@
+{
+  "handoff": {
+    "budgetFitRatio": 0.8,
+    "maxTimelineDays": 30,
+    "requireName": true,
+    "humanModeHours": 72,
+    "echoPauseHours": 12
+  },
+  "conversation": {
+    "debounceMs": 5000,
+    "maxToolStepsPerTurn": 4,
+    "historyTurns": 24,
+    "freshThreadAfterDays": 30
+  }
+}
