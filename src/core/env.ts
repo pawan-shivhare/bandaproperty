@@ -1,9 +1,11 @@
+import type { ConversationDO } from '../services/messaging/conversation-do';
+
 /** Bindings and settings available to the Worker. Secrets are optional so dev can run partially configured. */
 export interface Env {
   // Bindings
   DB: D1Database;
   MEDIA: R2Bucket;
-  CONVERSATIONS: DurableObjectNamespace;
+  CONVERSATIONS: DurableObjectNamespace<ConversationDO>;
   ASSETS?: Fetcher;
   AI?: Ai;
 

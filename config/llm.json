@@ -1,0 +1,22 @@
+{
+  "_readme": "Which models serve each task, tried in order. Free tiers only for now (Groq + NVIDIA). Run `npm run llm:check` to see which of these your keys can reach. To add a paid model later, add a provider and put it in a task's list; no code change.",
+  "providers": {
+    "groq": { "type": "openai-compatible", "baseUrl": "https://api.groq.com/openai/v1", "keyEnv": "GROQ_API_KEY", "timeoutMs": 20000, "structured": "json_schema" },
+    "nvidia": { "type": "openai-compatible", "baseUrl": "https://integrate.api.nvidia.com/v1", "keyEnv": "NVIDIA_API_KEY", "timeoutMs": 30000, "structured": "json_object" },
+    "workers-ai": { "type": "workers-ai" }
+  },
+  "defaults": { "temperature": 0.3, "maxTokens": 900 },
+  "tasks": {
+    "buyer-chat": ["groq:openai/gpt-oss-120b", "nvidia:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"],
+    "owner-intent": ["groq:openai/gpt-oss-120b", "nvidia:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"],
+    "listing-extract": ["groq:openai/gpt-oss-120b", "nvidia:openai/gpt-oss-120b"],
+    "vision": ["nvidia:meta/llama-4-maverick-17b-128e-instruct", "nvidia:meta/llama-3.2-90b-vision-instruct"],
+    "captions": ["groq:openai/gpt-oss-20b", "nvidia:openai/gpt-oss-120b", "groq:openai/gpt-oss-120b"],
+    "shorts-edit": ["groq:openai/gpt-oss-120b", "nvidia:openai/gpt-oss-120b"],
+    "transcribe": ["groq:whisper-large-v3-turbo", "groq:whisper-large-v3", "workers-ai:@cf/openai/whisper-large-v3-turbo"]
+  },
+  "modelParams": {
+    "groq:openai/gpt-oss-120b": { "reasoning_effort": "low" },
+    "groq:openai/gpt-oss-20b": { "reasoning_effort": "low" }
+  }
+}

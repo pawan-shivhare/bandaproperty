@@ -26,7 +26,7 @@
     "BUSINESS_WHATSAPP": "917985720515",
     "OWNER_NUMBERS": "",
     "DRY_RUN": "true",
-    "GRAPH_API_VERSION": "v23.0"
+    "GRAPH_API_VERSION": "v26.0"
   },
 
   "env": {
@@ -56,7 +56,7 @@
         "OWNER_NUMBERS": "",
         // Social, ads and YouTube are generated and logged, never published.
         "DRY_RUN": "true",
-        "GRAPH_API_VERSION": "v23.0"
+        "GRAPH_API_VERSION": "v26.0"
       }
     },
 
@@ -75,7 +75,7 @@
         "BUSINESS_WHATSAPP": "910000000000",
         "OWNER_NUMBERS": "919999999999",
         "DRY_RUN": "true",
-        "GRAPH_API_VERSION": "v23.0",
+        "GRAPH_API_VERSION": "v26.0",
         "WA_APP_SECRET": "test-app-secret",
         "WA_VERIFY_TOKEN": "test-verify-token",
         "WA_ACCESS_TOKEN": "test-access-token",
