@@ -6,8 +6,8 @@
   "description": "Banda Property: website, WhatsApp agents, listings and marketing automation on one Cloudflare Worker",
   "scripts": {
     "knowledge": "node scripts/build-knowledge.mjs",
-    "predev": "npm run knowledge",
-    "dev": "wrangler dev --env dev",
+    "predev": "npm run knowledge && npm run db:migrate:local",
+    "dev": "wrangler dev --env local --test-scheduled",
     "pretypecheck": "npm run knowledge",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run knowledge",
@@ -15,7 +15,7 @@
     "predeploy:dev": "npm run knowledge",
     "deploy:dev": "wrangler deploy --env dev",
     "db:migrate:dev": "wrangler d1 migrations apply bandaproperty-dev --env dev --remote",
-    "db:migrate:local": "wrangler d1 migrations apply bandaproperty-dev --env dev --local",
+    "db:migrate:local": "wrangler d1 migrations apply bandaproperty-local --env local --local",
     "llm:check": "node scripts/llm-check.mjs",
     "eval": "EVAL=1 vitest run --config vitest.eval.config.ts --reporter=verbose"
   },

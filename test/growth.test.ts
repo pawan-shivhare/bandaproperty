@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../src/app';
 import { caps } from '../src/core/config';
-import { DAILY_CRON, runCron } from '../src/index';
+import { DAILY_CRON, runCron } from '../src/cron';
 import type { LeadPatch } from '../src/services/leads';
 import { priceText, type Listing } from '../src/services/listings';
 import { ConversationEngine } from '../src/services/messaging/engine';

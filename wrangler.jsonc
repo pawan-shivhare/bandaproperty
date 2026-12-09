@@ -64,6 +64,29 @@
       }
     },
 
+    // LOCAL: laptop run with `npm run dev`. No Cloudflare account, no AI
+    // binding; D1/R2/Durable Objects are local files. Nothing is published.
+    "local": {
+      "name": "bandaproperty-local",
+      "d1_databases": [
+        { "binding": "DB", "database_name": "bandaproperty-local", "database_id": "local", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "bandaproperty-media-local" }],
+      "durable_objects": { "bindings": [{ "name": "CONVERSATIONS", "class_name": "ConversationDO" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConversationDO"] }],
+      "triggers": { "crons": ["*/10 * * * *", "30 3 * * *"] },
+      "vars": {
+        "ENVIRONMENT": "local",
+        "SITE_URL": "http://localhost:8787",
+        "BUSINESS_WHATSAPP": "910000000000",
+        "OWNER_NUMBERS": "919999900001",
+        "DRY_RUN": "true",
+        "GRAPH_API_VERSION": "v26.0",
+        // "local" = Ollama for text tasks (keyless). Override in .dev.vars.
+        "LLM_PROFILE": "default"
+      }
+    },
+
     // TEST: used only by Vitest (local Miniflare, nothing remote).
     "test": {
       "name": "bandaproperty-test",

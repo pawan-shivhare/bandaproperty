@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { caps } from '../src/core/config';
-import { runCron, DAILY_CRON } from '../src/index';
+import { runCron, DAILY_CRON } from '../src/cron';
 import { FacebookPagePublisher, InstagramPublisher, MetaGraph } from '../src/integrations/meta-graph';
 import { ConversationEngine } from '../src/services/messaging/engine';
 import { MemoryState } from '../src/services/messaging/state';

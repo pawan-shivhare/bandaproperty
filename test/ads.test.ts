@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { caps } from '../src/core/config';
-import { runCron, DAILY_CRON } from '../src/index';
+import { runCron, DAILY_CRON } from '../src/cron';
 import { MetaAdsClient } from '../src/integrations/meta-ads';
 import { MetaGraph } from '../src/integrations/meta-graph';
 import type { AdIds, AdsPort, CreateAdInput } from '../src/services/ads';

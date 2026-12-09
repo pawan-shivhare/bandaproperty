@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFfmpegArgs, clampRanges } from '../scripts/shorts/ffmpeg-args.mjs';
 import { buildRouter, createApp, type App } from '../src/app';
-import { DAILY_CRON, runCron } from '../src/index';
+import { DAILY_CRON, runCron } from '../src/cron';
 import { GitHubDispatcher } from '../src/integrations/github-dispatch';
 import { FacebookPagePublisher, InstagramPublisher, MetaGraph } from '../src/integrations/meta-graph';
 import { YouTubePublisher } from '../src/integrations/youtube';
