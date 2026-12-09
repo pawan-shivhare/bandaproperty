@@ -58,7 +58,7 @@
         "OWNER_NUMBERS": "",
         // Social, ads and YouTube are generated and logged, never published.
         "DRY_RUN": "true",
-        "GRAPH_API_VERSION": "v26.0",
+        "GRAPH_API_VERSION": "v27.0",
         // Model set from config/llm.json profiles ("default" = the tasks lists).
         "LLM_PROFILE": "default"
       }
@@ -81,7 +81,7 @@
         "BUSINESS_WHATSAPP": "910000000000",
         "OWNER_NUMBERS": "919999900001",
         "DRY_RUN": "true",
-        "GRAPH_API_VERSION": "v26.0",
+        "GRAPH_API_VERSION": "v27.0",
         // "local" = Ollama for text tasks (keyless). Override in .dev.vars.
         "LLM_PROFILE": "default"
       }
@@ -102,7 +102,7 @@
         "BUSINESS_WHATSAPP": "910000000000",
         "OWNER_NUMBERS": "919999999999",
         "DRY_RUN": "true",
-        "GRAPH_API_VERSION": "v26.0",
+        "GRAPH_API_VERSION": "v27.0",
         // Model set from config/llm.json profiles ("default" = the tasks lists).
         "LLM_PROFILE": "default",
         "WA_APP_SECRET": "test-app-secret",

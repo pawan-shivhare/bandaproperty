@@ -18,7 +18,7 @@ import { chips, priceText, type Listing, type ListingsService } from '../listing
 import type { LlmPort } from '../llm-gateway';
 import type { MediaService } from '../media';
 import type { MessagingService } from '../messaging';
-import type { AdCampaign, AdStatus, AdsPort } from './types';
+import type { AdCampaign, AdStatus, AdsPort, DailyInsight } from './types';
 
 export * from './types';
 
@@ -156,6 +156,7 @@ export class AdsService {
       if (c.metaCampaignId && this.d.port && !this.d.dryRun) {
         try {
           ({ spendInr: spend, conversations } = await this.d.port.insights(c.metaCampaignId));
+          await this.syncDaily(c, now);
         } catch (err) {
           console.error(`insights failed for ${c.id}`, err);
           continue;
@@ -233,6 +234,62 @@ export class AdsService {
         .bind(ref, ...statuses)
         .all<Row>()
     ).results.map(toCampaign);
+  }
+
+  /**
+   * Dashboard: pauses a running campaign. Stopping spend never needs the owner's approval.
+   * Returns a short message for the dashboard.
+   */
+  async pause(id: string, reason = 'paused from dashboard'): Promise<string> {
+    const c = await this.get(id);
+    if (!c) return 'campaign not found';
+    if (c.status !== 'active') return `campaign is ${c.status}, not active`;
+    if (c.metaCampaignId && this.d.port && !this.d.dryRun) await this.d.port.setStatus(c.metaCampaignId, 'PAUSED');
+    await this.update(id, { status: 'paused', pause_reason: reason });
+    return 'paused';
+  }
+
+  /** Dashboard: restarts a paused campaign inside the daily budget cap and before its end date. */
+  async resume(id: string): Promise<string> {
+    const c = await this.get(id);
+    if (!c) return 'campaign not found';
+    if (c.status !== 'paused') return `campaign is ${c.status}, not paused`;
+    if (c.endsAt && c.endsAt <= this.d.now().toISOString()) return 'campaign end date has passed; propose a new one';
+    const listing = await this.d.listings.get(c.listingRef);
+    if (!listing || listing.status !== 'live') return `${c.listingRef} is not live`;
+    if ((await this.committedDailyBudget('active')) + c.dailyBudgetInr > caps.ads.dailyBudgetInr) return `daily budget cap (${formatInr(caps.ads.dailyBudgetInr)}) would be exceeded`;
+    if (this.d.dryRun) console.log(`[DRY_RUN] would resume campaign for ${c.listingRef}`);
+    else if (c.metaCampaignId && this.d.port) await this.d.port.setStatus(c.metaCampaignId, 'ACTIVE');
+    await this.update(id, { status: 'active', pause_reason: null });
+    return 'active';
+  }
+
+  /** Every campaign, newest first (dashboard). */
+  async list(limit = 200): Promise<AdCampaign[]> {
+    return (await this.d.db.prepare(`SELECT * FROM ad_campaigns ORDER BY created_at DESC LIMIT ?`).bind(limit).all<Row>()).results.map(toCampaign);
+  }
+
+  /** Copies Meta's per-day delivery for a campaign into ad_insights_daily (idempotent upsert). */
+  async syncDaily(c: AdCampaign, now = this.d.now()): Promise<number> {
+    if (!c.metaCampaignId || !this.d.port || this.d.dryRun) return 0;
+    const since = (c.startsAt ?? now.toISOString()).slice(0, 10);
+    const until = now.toISOString().slice(0, 10);
+    if (since > until) return 0;
+    const rows = await this.d.port.dailyInsights(c.metaCampaignId, since, until);
+    await this.saveDaily(c.id, rows);
+    return rows.length;
+  }
+
+  async saveDaily(campaignId: string, rows: DailyInsight[]): Promise<void> {
+    if (!rows.length) return;
+    const at = this.d.now().toISOString();
+    const stmt = this.d.db.prepare(
+      `INSERT INTO ad_insights_daily (campaign_id, date, spend_inr, impressions, reach, clicks, conversations, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (campaign_id, date) DO UPDATE SET spend_inr = excluded.spend_inr, impressions = excluded.impressions,
+         reach = excluded.reach, clicks = excluded.clicks, conversations = excluded.conversations, updated_at = excluded.updated_at`,
+    );
+    await this.d.db.batch(rows.map((r) => stmt.bind(campaignId, r.date, r.spendInr, r.impressions, r.reach, r.clicks, r.conversations, at)));
   }
 
   private async copy(listing: Listing): Promise<{ primaryText: string; headline: string }> {

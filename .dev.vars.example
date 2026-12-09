@@ -31,3 +31,6 @@ YT_REFRESH_TOKEN=
 GITHUB_DISPATCH_TOKEN=
 GITHUB_REPO=
 INTERNAL_TOKEN_SECRET=
+
+# Marketing dashboard (/admin) outside local runs: a long random string
+ADMIN_TOKEN=

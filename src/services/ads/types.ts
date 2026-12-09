@@ -48,4 +48,15 @@ export interface AdsPort {
   setStatus(campaignId: string, status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED'): Promise<void>;
   /** Lifetime spend (₹) and WhatsApp conversations started. */
   insights(campaignId: string): Promise<{ spendInr: number; conversations: number }>;
+  /** One row per day (IST dates as Meta reports them) between since and until, inclusive (YYYY-MM-DD). */
+  dailyInsights(campaignId: string, since: string, until: string): Promise<DailyInsight[]>;
+}
+
+export interface DailyInsight {
+  date: string;
+  spendInr: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  conversations: number;
 }

@@ -9,7 +9,7 @@ export default defineConfig(async () => {
         wrangler: { configPath: './wrangler.jsonc', environment: 'test' },
         remoteBindings: false,
         // Blank the LLM keys a local .dev.vars may hold, so tests never call a real provider.
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations, GROQ_API_KEY: '', NVIDIA_API_KEY: '' } },
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, GROQ_API_KEY: '', NVIDIA_API_KEY: '', ADMIN_TOKEN: 'test-admin-token' } },
       }),
     ],
     test: {

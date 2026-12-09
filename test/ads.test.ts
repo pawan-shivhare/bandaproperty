@@ -5,7 +5,7 @@ import { caps } from '../src/core/config';
 import { runCron, DAILY_CRON } from '../src/cron';
 import { MetaAdsClient } from '../src/integrations/meta-ads';
 import { MetaGraph } from '../src/integrations/meta-graph';
-import type { AdIds, AdsPort, CreateAdInput } from '../src/services/ads';
+import type { AdIds, AdsPort, CreateAdInput, DailyInsight } from '../src/services/ads';
 import type { Provider, ProviderChatInput, ProviderChatOutput } from '../src/services/llm-gateway';
 import { ConversationEngine } from '../src/services/messaging/engine';
 import { MemoryState } from '../src/services/messaging/state';
@@ -31,6 +31,10 @@ class FakeAds implements AdsPort {
   }
   async insights() {
     return { spendInr: this.spend, conversations: this.conversations };
+  }
+  daily: DailyInsight[] = [];
+  async dailyInsights() {
+    return this.daily;
   }
 }
 

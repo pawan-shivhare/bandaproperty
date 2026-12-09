@@ -38,6 +38,8 @@ export interface Env {
   GITHUB_DISPATCH_TOKEN?: string;
   GITHUB_REPO?: string;
   INTERNAL_TOKEN_SECRET?: string;
+  /** Opens /admin (marketing dashboard) outside local runs. Without it /admin is a 404. */
+  ADMIN_TOKEN?: string;
 }
 
 export const isDryRun = (env: Pick<Env, 'DRY_RUN'>): boolean => env.DRY_RUN !== 'false';

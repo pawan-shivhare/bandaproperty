@@ -5,7 +5,7 @@
  */
 import { Buffer } from 'node:buffer';
 import type { MetaGraph } from '../meta-graph';
-import type { AdIds, AdsPort, CreateAdInput } from '../../services/ads/types';
+import type { AdIds, AdsPort, CreateAdInput, DailyInsight } from '../../services/ads/types';
 
 export interface MetaAdsOptions {
   adAccountId: string; // digits, without "act_"
@@ -96,8 +96,37 @@ export class MetaAdsClient implements AdsPort {
       date_preset: 'maximum',
     });
     const row = res.data?.[0];
-    const conv = row?.actions?.find((a) => a.action_type.startsWith('onsite_conversion.messaging_conversation_started'));
-    return { spendInr: Number(row?.spend ?? 0), conversations: Number(conv?.value ?? 0) };
+    return { spendInr: Number(row?.spend ?? 0), conversations: conversationsFrom(row?.actions) };
+  }
+
+  /** GET /{campaign}/insights with time_increment=1: one row per day. Follows paging (capped). */
+  async dailyInsights(campaignId: string, since: string, until: string): Promise<DailyInsight[]> {
+    type Row = { date_start?: string; spend?: string; impressions?: string; reach?: string; clicks?: string; actions?: { action_type: string; value: string }[] };
+    const out: DailyInsight[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const res = await this.graph.get<{ data?: Row[]; paging?: { cursors?: { after?: string }; next?: string } }>(`/${campaignId}/insights`, this.o.token, {
+        fields: 'spend,impressions,reach,clicks,actions',
+        time_increment: '1',
+        time_range: JSON.stringify({ since, until }),
+        limit: '100',
+        ...(after ? { after } : {}),
+      });
+      for (const r of res.data ?? []) {
+        if (!r.date_start) continue;
+        out.push({
+          date: r.date_start,
+          spendInr: Number(r.spend ?? 0),
+          impressions: Number(r.impressions ?? 0),
+          reach: Number(r.reach ?? 0),
+          clicks: Number(r.clicks ?? 0),
+          conversations: conversationsFrom(r.actions),
+        });
+      }
+      after = res.paging?.next ? res.paging.cursors?.after : undefined;
+      if (!after) break;
+    }
+    return out;
   }
 
   private async uploadImage(url: string): Promise<string> {
@@ -109,4 +138,10 @@ export class MetaAdsClient implements AdsPort {
     if (!hash) throw new Error('Meta did not return an image hash');
     return hash;
   }
+}
+
+/** WhatsApp chats started, from an insights actions list (Meta reports it with an attribution suffix, e.g. _7d). */
+function conversationsFrom(actions?: { action_type: string; value: string }[]): number {
+  const a = actions?.find((x) => x.action_type.startsWith('onsite_conversion.messaging_conversation_started'));
+  return Number(a?.value ?? 0);
 }

@@ -24,6 +24,7 @@ import { ReportsService } from './services/reports';
 import { DurableConversations, MessagingService, unconfiguredWhatsApp, type ConversationsPort, type WhatsAppPort } from './services/messaging';
 import { messagingRoutes } from './services/messaging/routes';
 import { simulatorRoutes } from './services/simulator';
+import { adminRoutes } from './services/admin';
 import { SiteService } from './services/site';
 import { siteRoutes } from './services/site/routes';
 import { ShortsService, type RenderPort } from './services/shorts';
@@ -269,5 +270,6 @@ export function buildRouter(): Router<RouteCtx> {
   messagingRoutes(r);
   shortsRoutes(r);
   simulatorRoutes(r);
+  adminRoutes(r);
   return r;
 }

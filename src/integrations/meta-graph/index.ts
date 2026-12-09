@@ -122,7 +122,7 @@ export class InstagramPublisher implements Publisher {
   private async waitUntilReady(containerId: string, tries = 10, everyMs = 3_000): Promise<void> {
     for (let i = 0; i < tries; i++) {
       const s = await this.graph.get<{ status_code?: string }>(`/${containerId}`, this.token, { fields: 'status_code' });
-      if (s.status_code === 'FINISHED' || s.status_code === undefined) return;
+      if (s.status_code === 'FINISHED' || s.status_code === 'PUBLISHED' || s.status_code === undefined) return;
       if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram container ${containerId} ${s.status_code}`);
       await this.sleep(everyMs);
     }

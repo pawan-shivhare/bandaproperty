@@ -53,3 +53,20 @@ everywhere else it is a 404.
 - Owner: "naya plot add karo …", attach a photo, "Medical Line wala plot bik gaya" (asks Haan/Nahi).
 - Owner: "aaj ki report bhejo", or press "Run daily cron" for the daily report.
 - Site: click a WhatsApp button on a property; the simulator opens with the ref code prefilled.
+
+## 6. Marketing dashboard
+
+Open http://localhost:8787/admin. Locally it needs no login; anywhere else it is a 404 until
+`ADMIN_TOKEN` is set (`npx wrangler secret put ADMIN_TOKEN --env dev`), then it asks for that token
+(or accepts `Authorization: Bearer <token>`).
+
+- KPIs, leads and ad spend per day, the funnel, leads by channel, top listings.
+- Click-to-WhatsApp campaigns: propose for a listing, approve/reject, pause/resume (inside the daily
+  budget cap), run the budget guard, publish due social posts.
+- Social posts by platform, WhatsApp templates, AI usage.
+- JSON for other tools: `GET /admin/api/overview?days=30`, `/admin/api/campaigns`, `/admin/api/health`.
+  Writes are `POST` with the header `x-admin: 1`.
+
+With `DRY_RUN=true` nothing is published or spent; the dashboard says so at the top.
+Daily ad numbers (spend, reach, clicks, chats started) are pulled from Meta's Insights API by the
+10-minute guard into `ad_insights_daily`.
