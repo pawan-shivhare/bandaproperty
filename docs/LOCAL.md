@@ -31,8 +31,8 @@ npm.cmd run dev
 
 `predev` builds the knowledge file and applies local D1 migrations. Then open:
 
-- http://localhost:8787 â€” the site. Its WhatsApp buttons open the simulator locally.
-- http://localhost:8787/dev/chat â€” WhatsApp simulator.
+- http://localhost:8787 — the site. Its WhatsApp buttons open the simulator locally.
+- http://localhost:8787/dev/chat — WhatsApp simulator.
 
 Harmless warning: wrangler says `"ai"` exists at top level but not on `env.local`.
 
@@ -50,6 +50,6 @@ everywhere else it is a 404.
 
 - Buyer: "Namaste, Civil Lines mein plot chahiye, budget 40 lakh" then ask for a site visit (handoff).
 - Buyer: `STOP`, then `START`.
-- Owner: "naya plot add karo â€¦", attach a photo, "Medical Line wala plot bik gaya" (asks Haan/Nahi).
+- Owner: "naya plot add karo …", attach a photo, "Medical Line wala plot bik gaya" (asks Haan/Nahi).
 - Owner: "aaj ki report bhejo", or press "Run daily cron" for the daily report.
 - Site: click a WhatsApp button on a property; the simulator opens with the ref code prefilled.
