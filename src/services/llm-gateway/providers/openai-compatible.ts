@@ -2,7 +2,7 @@
  * One adapter for every OpenAI-compatible API (Groq, NVIDIA, and later any other),
  * including a self-hosted gateway or proxy in front of other models. Plain fetch, no SDK.
  */
-import { ProviderError, type ChatMessage, type ChatProvider, type ProviderChatInput, type ProviderChatOutput, type ProviderTranscribeInput, type ProviderTranscribeOutput, type TranscribeProvider } from '../types';
+import { BadOutputError, ProviderError, type ChatMessage, type ChatProvider, type ProviderChatInput, type ProviderChatOutput, type ProviderTranscribeInput, type ProviderTranscribeOutput, type TranscribeProvider } from '../types';
 
 export interface OpenAICompatibleOptions {
   name: string;
@@ -11,6 +11,8 @@ export interface OpenAICompatibleOptions {
   apiKey?: string;
   /** How the API accepts structured output: a full JSON Schema, plain JSON mode, or neither. */
   structured?: 'json_schema' | 'json_object' | 'none';
+  /** Speech-to-text via /audio/transcriptions (default) or by sending the audio to a chat model. */
+  audio?: 'transcriptions' | 'chat';
   timeoutMs?: number;
   fetch?: typeof fetch;
 }
@@ -61,6 +63,7 @@ export class OpenAICompatibleProvider implements ChatProvider, TranscribeProvide
   }
 
   async transcribe(input: ProviderTranscribeInput): Promise<ProviderTranscribeOutput> {
+    if (this.opts.audio === 'chat') return this.transcribeByChat(input);
     const form = new FormData();
     const type = input.mime.split(';')[0]!;
     const ext = type.startsWith('video/') ? 'mp4' : type.includes('ogg') ? 'ogg' : type.includes('mpeg') ? 'mp3' : type.includes('mp4') ? 'm4a' : 'wav';
@@ -88,6 +91,37 @@ export class OpenAICompatibleProvider implements ChatProvider, TranscribeProvide
       if (typeof data.duration === 'number') out.duration = data.duration;
     }
     return out;
+  }
+
+  /**
+   * Audio-capable chat models (e.g. NVIDIA's Nemotron omni): the audio goes in as a data URL and the
+   * model writes the transcript. No word timestamps, so Shorts still need a Whisper-style provider.
+   */
+  private async transcribeByChat(input: ProviderTranscribeInput): Promise<ProviderTranscribeOutput> {
+    if (input.timestamps) throw new BadOutputError('no word timestamps from a chat model'); // next provider, no API call
+    const mime = input.mime.split(';')[0]!.trim() || 'audio/ogg';
+    const audioUrl = `data:${mime};base64,${Buffer.from(input.audio).toString('base64')}`;
+    const lang = input.language === 'hi' ? ' The speaker talks Hindi or Hinglish: write it in Latin script (Hinglish), as spoken.' : '';
+    const hint = input.prompt ? ` Words that may appear: ${input.prompt}` : '';
+    const body = {
+      model: input.model,
+      temperature: 0,
+      max_tokens: 2000,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: `Transcribe this audio exactly. Output only the transcript, nothing else.${lang}${hint}` },
+            { type: 'audio_url', audio_url: { url: audioUrl } },
+          ],
+        },
+      ],
+      ...input.params,
+    };
+    const res = await this.post('/chat/completions', JSON.stringify(body), { 'content-type': 'application/json' }, input.timeoutMs);
+    const data = (await res.json()) as WireResponse;
+    const text = data.choices?.[0]?.message?.content;
+    return { text: typeof text === 'string' ? text.trim() : '' };
   }
 
   private async post(path: string, body: BodyInit, headers: Record<string, string>, timeoutMs?: number): Promise<Response> {

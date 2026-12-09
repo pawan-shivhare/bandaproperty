@@ -85,6 +85,8 @@ export interface ProviderTranscribeInput {
   prompt?: string;
   timeoutMs?: number;
   timestamps?: boolean;
+  /** Extra API fields for this model (config/llm.json modelParams). */
+  params?: Record<string, unknown>;
 }
 
 export interface ProviderTranscribeOutput {

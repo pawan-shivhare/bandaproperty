@@ -13,7 +13,8 @@
       "baseUrl": "https://integrate.api.nvidia.com/v1",
       "keyEnv": "NVIDIA_API_KEY",
       "timeoutMs": 30000,
-      "structured": "json_object"
+      "structured": "json_object",
+      "audio": "chat"
     },
     "workers-ai": {
       "type": "workers-ai"
@@ -51,6 +52,7 @@
       "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
     ],
     "transcribe": [
+      "nvidia:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
       "groq:whisper-large-v3-turbo",
       "groq:whisper-large-v3",
       "workers-ai:@cf/openai/whisper-large-v3-turbo"
@@ -92,6 +94,9 @@
     }
   },
   "modelParams": {
+    "nvidia:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+      "chat_template_kwargs": { "enable_thinking": false }
+    },
     "groq:openai/gpt-oss-120b": {
       "reasoning_effort": "low"
     },

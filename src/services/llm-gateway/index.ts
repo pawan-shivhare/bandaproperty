@@ -133,6 +133,7 @@ export class LlmGateway implements LlmPort {
           prompt: req.prompt,
           timestamps: req.timestamps,
           timeoutMs: this.config.providers[entry.provider]?.timeoutMs,
+          params: this.config.modelParams[entry.id],
         });
         if (!out.text) throw new BadOutputError('empty transcript');
         if (req.timestamps && !out.words?.length) throw new BadOutputError('no word timestamps');

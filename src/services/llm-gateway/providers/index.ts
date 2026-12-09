@@ -15,6 +15,7 @@ export interface ProviderSettings {
   keyEnv?: string;
   timeoutMs?: number;
   structured?: 'json_schema' | 'json_object' | 'none';
+  audio?: 'transcriptions' | 'chat';
 }
 
 /** Builds an adapter, or returns null when it cannot run here (its key or binding is not set). */
@@ -26,7 +27,7 @@ export const PROVIDER_TYPES = {
     if (!s.baseUrl) return null;
     const apiKey = s.keyEnv ? readSecret(env, s.keyEnv) : undefined;
     if (s.keyEnv && !apiKey) return null;
-    return new OpenAICompatibleProvider({ name, baseUrl: s.baseUrl, apiKey, structured: s.structured, timeoutMs: s.timeoutMs });
+    return new OpenAICompatibleProvider({ name, baseUrl: s.baseUrl, apiKey, structured: s.structured, audio: s.audio, timeoutMs: s.timeoutMs });
   },
   /** Cloudflare Workers AI binding: the free speech-to-text fallback. */
   'workers-ai': (_name, _s, env) => (env.AI ? new WorkersAiProvider(env.AI) : null),

@@ -20,6 +20,8 @@ const ProviderConfigSchema = z.object({
   keyEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'keyEnv is the NAME of a secret, like GROQ_API_KEY').optional(),
   timeoutMs: z.number().int().positive().optional(),
   structured: z.enum(['json_schema', 'json_object', 'none']).optional(),
+  /** How speech-to-text is called: /audio/transcriptions (Whisper-style, default) or an audio-capable chat model. */
+  audio: z.enum(['transcriptions', 'chat']).optional(),
 });
 
 export const LlmConfigSchema = z

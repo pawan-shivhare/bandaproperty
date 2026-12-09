@@ -232,4 +232,23 @@ describe('openai-compatible provider', () => {
     expect(err).toBeInstanceOf(ProviderError);
     expect(err).toMatchObject({ status: 429, retryAfterMs: 7000 });
   });
+
+  it('transcribes through an audio-capable chat model when audio is "chat"', async () => {
+    const calls: { url: string; body: any }[] = [];
+    const fetcher = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(init.body as string) });
+      return Response.json({ choices: [{ message: { content: ' Medical Line wala plot bik gaya \n' } }] });
+    }) as unknown as typeof fetch;
+    const p = new OpenAICompatibleProvider({ name: 'nvidia', baseUrl: 'https://x/v1', apiKey: 'k', audio: 'chat', fetch: fetcher });
+    const audio = new Uint8Array([1, 2, 3]).buffer;
+    const out = await p.transcribe({ model: 'omni', audio, mime: 'audio/ogg; codecs=opus', language: 'hi', params: { chat_template_kwargs: { enable_thinking: false } } });
+    expect(out.text).toBe('Medical Line wala plot bik gaya');
+    expect(calls[0]!.url).toBe('https://x/v1/chat/completions');
+    expect(calls[0]!.body.chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(calls[0]!.body.messages[0].content[1]).toEqual({ type: 'audio_url', audio_url: { url: 'data:audio/ogg;base64,AQID' } });
+
+    // Word timestamps (Shorts) need a Whisper-style provider: no API call, try the next one.
+    await expect(p.transcribe({ model: 'omni', audio, mime: 'video/mp4', timestamps: true })).rejects.toThrow('no word timestamps');
+    expect(calls).toHaveLength(1);
+  });
 });
