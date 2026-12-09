@@ -8,3 +8,4 @@ node_modules/
 # generated from knowledge/*.md by scripts/build-knowledge.mjs
 src/services/knowledge/docs.generated.ts
 *.bundle
+dist/

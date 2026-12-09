@@ -85,6 +85,9 @@ npm run deploy:dev
 `llm:check` lists the models each provider offers and checks the ones in `config/llm.json`.
 `eval` runs 31 scripted buyer chats against the real free models and fails below 90% (needs keys in `.dev.vars`).
 
+On GitHub, `.github/workflows/ci.yml` runs `npm ci`, the typecheck, the tests and a dry-run build on every
+push to `dev` and on pull requests. It needs no secrets and deploys nothing.
+
 ## Costs
 
 Everything runs on free tiers (Cloudflare Workers/D1/R2/Durable Objects, Groq, NVIDIA, GitHub

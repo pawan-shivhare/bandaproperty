@@ -1,0 +1,36 @@
+# Checks every push to dev (and pull requests) with the same steps as a local run.
+# No secrets and no deploy: tests use local fakes, and the build is a dry run.
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the dev Worker (dry run, nothing uploaded)
+        run: npx wrangler deploy --dry-run --env dev --outdir dist
