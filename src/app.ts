@@ -9,6 +9,7 @@ import { GitHubDispatcher } from './integrations/github-dispatch';
 import { MetaAdsClient } from './integrations/meta-ads';
 import { FacebookPagePublisher, InstagramPublisher, MetaGraph } from './integrations/meta-graph';
 import { WhatsAppCloudClient } from './integrations/whatsapp-cloud';
+import { SimulatedWhatsApp } from './integrations/whatsapp-sim';
 import { YouTubePublisher } from './integrations/youtube';
 import { AdsService, type AdsPort } from './services/ads';
 import { ApprovalsService } from './services/approvals';
@@ -22,6 +23,7 @@ import { OutreachService } from './services/outreach';
 import { ReportsService } from './services/reports';
 import { DurableConversations, MessagingService, unconfiguredWhatsApp, type ConversationsPort, type WhatsAppPort } from './services/messaging';
 import { messagingRoutes } from './services/messaging/routes';
+import { simulatorRoutes } from './services/simulator';
 import { SiteService } from './services/site';
 import { siteRoutes } from './services/site/routes';
 import { ShortsService, type RenderPort } from './services/shorts';
@@ -103,7 +105,9 @@ export function createApp(env: Env, opts: AppOptions = {}): App {
   const knowledge = new KnowledgeService();
   const wa =
     opts.wa ??
-    (env.WA_ACCESS_TOKEN && env.WA_PHONE_NUMBER_ID
+    (env.ENVIRONMENT === 'local'
+      ? new SimulatedWhatsApp(env.DB, env.MEDIA, now)
+      : env.WA_ACCESS_TOKEN && env.WA_PHONE_NUMBER_ID
       ? new WhatsAppCloudClient({ token: env.WA_ACCESS_TOKEN, phoneNumberId: env.WA_PHONE_NUMBER_ID, version: env.GRAPH_API_VERSION })
       : unconfiguredWhatsApp);
   const owners = ownerNumbers(env).filter((n) => n !== env.BUSINESS_WHATSAPP.replace(/\D/g, ''));
@@ -264,5 +268,6 @@ export function buildRouter(): Router<RouteCtx> {
   mediaRoutes(r);
   messagingRoutes(r);
   shortsRoutes(r);
+  simulatorRoutes(r);
   return r;
 }

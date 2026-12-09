@@ -17,6 +17,7 @@
     "db:migrate:dev": "wrangler d1 migrations apply bandaproperty-dev --env dev --remote",
     "db:migrate:local": "wrangler d1 migrations apply bandaproperty-local --env local --local",
     "llm:check": "node scripts/llm-check.mjs",
+    "set-key": "node scripts/set-key.mjs",
     "eval": "EVAL=1 vitest run --config vitest.eval.config.ts --reporter=verbose"
   },
   "dependencies": {
