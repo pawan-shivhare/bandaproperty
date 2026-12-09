@@ -26,30 +26,29 @@
   "tasks": {
     "buyer-chat": [
       "groq:openai/gpt-oss-120b",
-      "nvidia:openai/gpt-oss-120b",
+      "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
       "groq:openai/gpt-oss-20b"
     ],
     "owner-intent": [
       "groq:openai/gpt-oss-120b",
-      "nvidia:openai/gpt-oss-120b",
+      "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
       "groq:openai/gpt-oss-20b"
     ],
     "listing-extract": [
       "groq:openai/gpt-oss-120b",
-      "nvidia:openai/gpt-oss-120b"
+      "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
     ],
     "vision": [
-      "nvidia:meta/llama-4-maverick-17b-128e-instruct",
-      "nvidia:meta/llama-3.2-90b-vision-instruct"
+      "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
     ],
     "captions": [
       "groq:openai/gpt-oss-20b",
-      "nvidia:openai/gpt-oss-120b",
+      "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
       "groq:openai/gpt-oss-120b"
     ],
     "shorts-edit": [
       "groq:openai/gpt-oss-120b",
-      "nvidia:openai/gpt-oss-120b"
+      "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
     ],
     "transcribe": [
       "groq:whisper-large-v3-turbo",
@@ -58,36 +57,36 @@
     ],
     "ad-copy": [
       "groq:openai/gpt-oss-20b",
-      "nvidia:openai/gpt-oss-120b",
+      "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
       "groq:openai/gpt-oss-120b"
     ]
   },
   "profiles": {
     "nvidia-first": {
       "buyer-chat": [
-        "nvidia:openai/gpt-oss-120b",
+        "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
         "groq:openai/gpt-oss-120b",
         "groq:openai/gpt-oss-20b"
       ],
       "owner-intent": [
-        "nvidia:openai/gpt-oss-120b",
+        "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
         "groq:openai/gpt-oss-120b",
         "groq:openai/gpt-oss-20b"
       ],
       "listing-extract": [
-        "nvidia:openai/gpt-oss-120b",
+        "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
         "groq:openai/gpt-oss-120b"
       ],
       "captions": [
-        "nvidia:openai/gpt-oss-120b",
+        "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
         "groq:openai/gpt-oss-20b"
       ],
       "shorts-edit": [
-        "nvidia:openai/gpt-oss-120b",
+        "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
         "groq:openai/gpt-oss-120b"
       ],
       "ad-copy": [
-        "nvidia:openai/gpt-oss-120b",
+        "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
         "groq:openai/gpt-oss-20b"
       ]
     }

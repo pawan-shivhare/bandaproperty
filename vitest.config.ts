@@ -8,7 +8,8 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc', environment: 'test' },
         remoteBindings: false,
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        // Blank the LLM keys a local .dev.vars may hold, so tests never call a real provider.
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, GROQ_API_KEY: '', NVIDIA_API_KEY: '' } },
       }),
     ],
     test: {

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Saves an API key into .dev.vars (gitignored) with a masked prompt.
-// Usage: npm run set-key            (asks which key, default NVIDIA_API_KEY)
+// Saves an API key into .dev.vars (gitignored) from a hidden prompt.
+// Usage: npm run set-key            (default NVIDIA_API_KEY)
 //        npm run set-key -- GROQ_API_KEY
 // The key is never printed, logged or committed. Restart `npm run dev` afterwards.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { stdin, stdout } from 'node:process';
+import { createInterface } from 'node:readline';
 
 const FILE = new URL('../.dev.vars', import.meta.url);
 const name = (process.argv[2] || 'NVIDIA_API_KEY').trim();
@@ -13,46 +14,34 @@ if (!/^[A-Z][A-Z0-9_]*$/.test(name)) {
   process.exit(1);
 }
 
-function askMasked(question) {
+// Line-mode readline with echo muted, so console paste (Ctrl+V or right-click) works on Windows.
+function askHidden(question) {
   return new Promise((resolve, reject) => {
-    if (!stdin.isTTY) return reject(new Error('Run this in a terminal (needs a TTY for the masked prompt).'));
-    stdout.write(question);
-    stdin.setRawMode(true);
-    stdin.resume();
-    stdin.setEncoding('utf8');
-    let value = '';
-    const onData = (chunk) => {
-      for (const ch of chunk) {
-        if (ch === '\r' || ch === '\n') {
-          stdin.setRawMode(false);
-          stdin.pause();
-          stdin.off('data', onData);
-          stdout.write('\n');
-          return resolve(value);
-        }
-        if (ch === '\u0003') {
-          stdin.setRawMode(false);
-          stdout.write('\n');
-          process.exit(130);
-        }
-        if (ch === '\u007f' || ch === '\b') {
-          if (value.length) {
-            value = value.slice(0, -1);
-            stdout.write('\b \b');
-          }
-          continue;
-        }
-        if (ch >= ' ') {
-          value += ch;
-          stdout.write('*');
-        }
-      }
+    if (!stdin.isTTY) return reject(new Error('Run this in a terminal (needs a TTY for the hidden prompt).'));
+    const rl = createInterface({ input: stdin, output: stdout, terminal: true });
+    let muted = false;
+    rl._writeToOutput = (s) => {
+      if (!muted) stdout.write(s);
     };
-    stdin.on('data', onData);
+    rl.question(question, (answer) => {
+      rl.close();
+      stdout.write('\n');
+      resolve(answer);
+    });
+    muted = true;
   });
 }
 
-const value = (await askMasked(`Paste ${name} (hidden): `)).trim();
+let value = (await askHidden(`Paste ${name} (hidden, paste ONCE, then Enter): `)).replace(/[\s\x00-\x1f\x7f]/g, '');
+// Nothing echoes, so people paste again: keep one copy if the same key was pasted several times.
+for (let n = 2; n <= 10; n++) {
+  if (value.length % n) continue;
+  const part = value.slice(0, value.length / n);
+  if (part.repeat(n) === value) {
+    value = part;
+    break;
+  }
+}
 if (!value) {
   console.error('Nothing entered, .dev.vars not changed.');
   process.exit(1);
@@ -67,4 +56,5 @@ else {
   lines.push(line);
 }
 writeFileSync(FILE, lines.join('\n') + '\n');
-console.log(`Saved ${name} to .dev.vars (${value.length} chars). Restart npm run dev to use it.`);
+const hint = name === 'NVIDIA_API_KEY' && !value.startsWith('nvapi-') ? ' Warning: NVIDIA keys usually start with nvapi-; check the paste.' : '';
+console.log(`Saved ${name} to .dev.vars (${value.length} chars).${hint} Restart npm run dev to use it.`);
